@@ -1,0 +1,6 @@
+CompileFlags:
+  Add:
+    - -I../third_party/pdfium/include
+    - -std=c11
+    - -Wall
+    - -Wextra
