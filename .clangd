@@ -1,5 +1,8 @@
 CompileFlags:
   Add:
+    - -x
+    - c
+    - -I../include
     - -I../third_party/pdfium/include
     - -std=c11
     - -Wall
