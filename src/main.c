@@ -48,7 +48,26 @@ int main() {
     return EXIT_FAILURE;
   }
 
-  if (export_PPM(render, "./out/page.ppm") == 1) {
+  unsigned char* rgb_pixels = NULL;
+  size_t rgb_size = 0;
+
+  if (copy_render_to_rgb(render, &rgb_pixels, &rgb_size) != 0) {
+
+    fprintf(stderr, "failed to convert rendered page to RGB\n");
+
+    render_destroy(render);
+    page_destroy(pdf_page);
+    pdf_destroy(pdf);
+    FPDF_DestroyLibrary();
+
+    return EXIT_FAILURE;
+  }
+
+  printf("RGB buffer created successfully!\n");
+  printf("RGB buffer size: %zu bytes\n", rgb_size);
+
+  if (export_PPM(rgb_pixels, rgb_size, get_render_width(render),
+                 get_render_height(render), "./out/page.ppm") == 1) {
     printf("could not export .ppm image");
     render_destroy(render);
     page_destroy(pdf_page);
