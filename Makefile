@@ -2,9 +2,12 @@ CC ?= cc
 CFLAGS ?= -O2 -Wall -Wextra -std=c11
 PDFIUM_DIR := third_party/pdfium
 TARGET := bin/shellpdf
-SOURCES := src/main.c src/pdf.c src/renderer.c src/exporter.c
+SOURCES := src/main.c src/pdf.c src/renderer.c src/exporter.c src/base64.c
+TEST_SOURCES := $(wildcard test/*.c)
+TEST_SUPPORT_SOURCES := src/base64.c
+TEST_BINS := $(patsubst test/%.c,bin/tests/%,$(TEST_SOURCES))
 
-.PHONY: all build run clean
+.PHONY: all build run test clean
 
 all: build
 
@@ -20,5 +23,12 @@ $(TARGET): $(SOURCES) $(wildcard include/*.h) $(wildcard $(PDFIUM_DIR)/include/*
 run:
 	./$(TARGET)
 
+test: $(TEST_BINS)
+	@set -e; for test_bin in $(TEST_BINS); do echo "Running $$test_bin"; ./$$test_bin; done
+
+bin/tests/%: test/%.c $(TEST_SUPPORT_SOURCES)
+	mkdir -p $(@D)
+	$(CC) $(CFLAGS) -Iinclude $< $(TEST_SUPPORT_SOURCES) -o $@
+
 clean:
-	rm -f $(TARGET)
+	rm -f $(TARGET) $(TEST_BINS)

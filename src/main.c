@@ -1,3 +1,4 @@
+#include <base64.h>
 #include <exporter.h>
 #include <fpdfview.h>
 #include <pdf.h>
@@ -65,6 +66,11 @@ int main() {
 
   printf("RGB buffer created successfully!\n");
   printf("RGB buffer size: %zu bytes\n", rgb_size);
+
+  size_t encoded_output_size = 0;
+  char* encoded = base64_encoder(rgb_pixels, rgb_size, &encoded_output_size);
+  printf("base64 output size: %zu\n", encoded_output_size);
+  printf("Base64 output: %.200s\n", encoded);
 
   if (export_PPM(rgb_pixels, rgb_size, get_render_width(render),
                  get_render_height(render), "./out/page.ppm") == 1) {
