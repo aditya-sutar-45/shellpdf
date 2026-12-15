@@ -3,6 +3,21 @@
 #include <stdio.h>
 #include <terminal.h>
 
+int32_t terminal_init(void) {
+  if (printf("\x1b[?1049h") < 0) {
+    return 1;
+  }
+
+  if (printf("\033[2J\033[H\033[?25l") < 0 || fflush(stdout) == EOF) {
+    // terminal restoration.
+    printf("\033[?25h\x1b[?1049l");
+    fflush(stdout);
+    return 1;
+  }
+
+  return 0;
+}
+
 int32_t terminal_display_render(const char* bytes, size_t bytes_size,
                                 int32_t width, int32_t height) {
   if (bytes == NULL || bytes_size == 0 || width <= 0 || height <= 0) {
@@ -54,6 +69,18 @@ int32_t terminal_display_render(const char* bytes, size_t bytes_size,
 
   if (fflush(stdout) == EOF) {
     perror("failed to flush stdout");
+    return 1;
+  }
+
+  return 0;
+}
+
+int32_t terminal_cleanup(void) {
+  if (printf("\033[?25h") < 0) {
+    return 1;
+  }
+
+  if (printf("\x1b[?1049l") < 0 || fflush(stdout) == EOF) {
     return 1;
   }
 
