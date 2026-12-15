@@ -64,33 +64,33 @@ int main() {
     return EXIT_FAILURE;
   }
 
-  // printf("RGB buffer created successfully!\n");
-  // printf("RGB buffer size: %zu bytes\n", rgb_size);
-
   size_t encoded_output_size = 0;
   char* encoded = base64_encoder(rgb_pixels, rgb_size, &encoded_output_size);
+  if (encoded == NULL) {
+    free(rgb_pixels);
+    render_destroy(render);
+    page_destroy(pdf_page);
+    pdf_destroy(pdf);
+    FPDF_DestroyLibrary();
+  }
 
-  terminal_display_render(encoded, encoded_output_size,
-                          get_render_width(render), get_render_height(render));
-  // printf("base64 output size: %zu\n", encoded_output_size);
-  // printf("Base64 output: %.200s\n", encoded);
+  int32_t status = terminal_display_render(encoded, encoded_output_size,
+                                           get_render_width(render),
+                                           get_render_height(render));
 
-  /*
-  if (export_PPM(rgb_pixels, rgb_size, get_render_width(render),
-                 get_render_height(render), "./out/page.ppm") == 1) {
-    printf("could not export .ppm image");
+  free(encoded);
+
+  if (status != 0) {
+    fprintf(stderr, "terminal image transmission failed\n");
+    free(rgb_pixels);
     render_destroy(render);
     page_destroy(pdf_page);
     pdf_destroy(pdf);
     FPDF_DestroyLibrary();
     return EXIT_FAILURE;
   }
-  */
 
-  // printf("page render success\n");
-  // printf("check out/ dir for rendered page\n");
-  //
-
+  free(rgb_pixels);
   render_destroy(render);
   page_destroy(pdf_page);
   pdf_destroy(pdf);

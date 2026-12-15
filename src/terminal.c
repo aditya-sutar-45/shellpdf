@@ -5,11 +5,13 @@
 
 int32_t terminal_display_render(const char* bytes, size_t bytes_size,
                                 int32_t width, int32_t height) {
-  if (bytes == NULL) {
+  if (bytes == NULL || bytes_size == 0 || width <= 0 || height <= 0) {
+    fprintf(stderr, "invalid image arguments\n");
     return 1;
   }
 
-  if (bytes_size == 0 || height <= 0 || width <= 0) {
+  if (bytes_size % 4 != 0) {
+    fprintf(stderr, "invalid Base64 encoding size\n");
     return 1;
   }
 
@@ -25,16 +27,34 @@ int32_t terminal_display_render(const char* bytes, size_t bytes_size,
     int32_t more = final_chunk ? 0 : 1;
 
     if (first_chunk) {
-      fprintf(stdout, "\033_Ga=T,f=24,s=%d,v=%d,m=%d;", (int)width, (int)height,
-              more);
+      if (fprintf(stdout, "\033_Ga=T,f=24,s=%d,v=%d,m=%d;", (int)width,
+                  (int)height, more) < 0) {
+        fprintf(stderr, "failed to write Kitty control data\n");
+        return 1;
+      }
     } else {
-      fprintf(stdout, "\033_Gm=%d;", more);
+      if (fprintf(stdout, "\033_Gm=%d;", more) < 0) {
+        fprintf(stderr, "failed to write Kitty control data\n");
+        return 1;
+      }
     }
 
-    fwrite(bytes + offset, 1, chunk_size, stdout);
-    fwrite("\033\\", 1, 2, stdout);
+    if (fwrite(bytes + offset, 1, chunk_size, stdout) != chunk_size) {
+      fprintf(stderr, "failed to write Kitty payload\n");
+      return 1;
+    }
+
+    if (fwrite("\033\\", 1, 2, stdout) != 2) {
+      fprintf(stderr, "failed to write Kitty terminator\n");
+      return 1;
+    }
 
     offset += chunk_size;
+  }
+
+  if (fflush(stdout) == EOF) {
+    perror("failed to flush stdout");
+    return 1;
   }
 
   return 0;
