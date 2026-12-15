@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <terminal.h>
+#include <unistd.h>
 
 #define TARGET_DPI 96
 
@@ -21,80 +22,88 @@ FPDF_LIBRARY_CONFIG fpdfConfigure() {
 }
 
 int main() {
-  FPDF_LIBRARY_CONFIG config = fpdfConfigure();
-  FPDF_InitLibraryWithConfig(&config);
-  FPDF_STRING doc_path =
-      "/home/thebottomfragger/projects/personal/shellpdf/pdf/resume.pdf";
+  int32_t status = EXIT_FAILURE;
+  int32_t terminal_active = 0;
 
-  PDFDocument* pdf = create(doc_path);
-  if (pdf == NULL) {
-    printf("failed to create document\n");
-    FPDF_DestroyLibrary();
-    return EXIT_FAILURE;
-  }
-
-  PDFPage* pdf_page = load_pdf_page(pdf, 0);
-  if (pdf_page == NULL) {
-    printf("could not load page\n");
-    pdf_destroy(pdf);
-    FPDF_DestroyLibrary();
-    return EXIT_FAILURE;
-  }
-
-  RenderedPage* render = create_page_render(pdf_page, TARGET_DPI);
-  if (render == NULL) {
-    page_destroy(pdf_page);
-    pdf_destroy(pdf);
-    FPDF_DestroyLibrary();
-    return EXIT_FAILURE;
-  }
+  PDFDocument* pdf = NULL;
+  PDFPage* pdf_page = NULL;
+  RenderedPage* render = NULL;
 
   unsigned char* rgb_pixels = NULL;
   size_t rgb_size = 0;
 
-  if (copy_render_to_rgb(render, &rgb_pixels, &rgb_size) != 0) {
-
-    fprintf(stderr, "failed to convert rendered page to RGB\n");
-
-    render_destroy(render);
-    page_destroy(pdf_page);
-    pdf_destroy(pdf);
-    FPDF_DestroyLibrary();
-
-    return EXIT_FAILURE;
-  }
-
+  char* encoded = NULL;
   size_t encoded_output_size = 0;
-  char* encoded = base64_encoder(rgb_pixels, rgb_size, &encoded_output_size);
-  if (encoded == NULL) {
-    free(rgb_pixels);
-    render_destroy(render);
-    page_destroy(pdf_page);
-    pdf_destroy(pdf);
-    FPDF_DestroyLibrary();
+
+  // init PDFium
+  FPDF_LIBRARY_CONFIG config = fpdfConfigure();
+  FPDF_InitLibraryWithConfig(&config);
+
+  // open the pdf
+  FPDF_STRING doc_path =
+      "/home/thebottomfragger/projects/personal/shellpdf/pdf/resume.pdf";
+
+  pdf = create(doc_path);
+  if (pdf == NULL) {
+    fprintf(stderr, "failed to create document\n");
+    goto cleanup;
   }
 
-  int32_t status = terminal_display_render(encoded, encoded_output_size,
-                                           get_render_width(render),
-                                           get_render_height(render));
+  pdf_page = load_pdf_page(pdf, 0);
+  if (pdf_page == NULL) {
+    fprintf(stderr, "could not load page\n");
+    goto cleanup;
+  }
+
+  render = create_page_render(pdf_page, TARGET_DPI);
+  if (render == NULL) {
+    fprintf(stderr, "failed to render page\n");
+    goto cleanup;
+  }
+
+  if (copy_render_to_rgb(render, &rgb_pixels, &rgb_size) != 0) {
+    fprintf(stderr, "failed to convert rendered page to RGB\n");
+    goto cleanup;
+  }
+
+  encoded = base64_encoder(rgb_pixels, rgb_size, &encoded_output_size);
+  if (encoded == NULL) {
+    fprintf(stderr, "Base64 encoding failed\n");
+    goto cleanup;
+  }
+
+  if (terminal_init() != 0) {
+    fprintf(stderr, "failed to initialize terminal\n");
+    goto cleanup;
+  }
+  terminal_active = 1;
+  if (terminal_display_render(encoded, encoded_output_size,
+                              get_render_width(render),
+                              get_render_height(render)) != 0) {
+    fprintf(stderr, "failed to display image\n");
+    goto cleanup;
+  }
+
+  sleep(3);
+
+  status = EXIT_SUCCESS;
+
+cleanup:
+  if (terminal_active) {
+    if (terminal_cleanup() != 0) {
+      fprintf(stderr, "failed to restore terminal\n");
+      status = EXIT_FAILURE;
+    }
+  }
 
   free(encoded);
-
-  if (status != 0) {
-    fprintf(stderr, "terminal image transmission failed\n");
-    free(rgb_pixels);
-    render_destroy(render);
-    page_destroy(pdf_page);
-    pdf_destroy(pdf);
-    FPDF_DestroyLibrary();
-    return EXIT_FAILURE;
-  }
-
   free(rgb_pixels);
+
   render_destroy(render);
   page_destroy(pdf_page);
   pdf_destroy(pdf);
+
   FPDF_DestroyLibrary();
 
-  return 0;
+  return status;
 }
