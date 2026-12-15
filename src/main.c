@@ -1,5 +1,4 @@
 #include <base64.h>
-#include <exporter.h>
 #include <fpdfview.h>
 #include <pdf.h>
 #include <renderer.h>
@@ -7,8 +6,9 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <terminal.h>
 
-#define TARGET_DPI 144
+#define TARGET_DPI 96
 
 FPDF_LIBRARY_CONFIG fpdfConfigure() {
   FPDF_LIBRARY_CONFIG config = {0};
@@ -64,14 +64,18 @@ int main() {
     return EXIT_FAILURE;
   }
 
-  printf("RGB buffer created successfully!\n");
-  printf("RGB buffer size: %zu bytes\n", rgb_size);
+  // printf("RGB buffer created successfully!\n");
+  // printf("RGB buffer size: %zu bytes\n", rgb_size);
 
   size_t encoded_output_size = 0;
   char* encoded = base64_encoder(rgb_pixels, rgb_size, &encoded_output_size);
-  printf("base64 output size: %zu\n", encoded_output_size);
-  printf("Base64 output: %.200s\n", encoded);
 
+  terminal_display_render(encoded, encoded_output_size,
+                          get_render_width(render), get_render_height(render));
+  // printf("base64 output size: %zu\n", encoded_output_size);
+  // printf("Base64 output: %.200s\n", encoded);
+
+  /*
   if (export_PPM(rgb_pixels, rgb_size, get_render_width(render),
                  get_render_height(render), "./out/page.ppm") == 1) {
     printf("could not export .ppm image");
@@ -81,9 +85,11 @@ int main() {
     FPDF_DestroyLibrary();
     return EXIT_FAILURE;
   }
+  */
 
-  printf("page render success\n");
-  printf("check out/ dir for rendered page\n");
+  // printf("page render success\n");
+  // printf("check out/ dir for rendered page\n");
+  //
 
   render_destroy(render);
   page_destroy(pdf_page);
