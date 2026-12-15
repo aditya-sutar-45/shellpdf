@@ -11,16 +11,6 @@
 
 #define TARGET_DPI 96
 
-FPDF_LIBRARY_CONFIG fpdfConfigure() {
-  FPDF_LIBRARY_CONFIG config = {0};
-  config.version = 2;
-  config.m_pUserFontPaths = NULL;
-  config.m_pIsolate = NULL;
-  config.m_v8EmbedderSlot = 0;
-
-  return config;
-}
-
 int main() {
   int32_t status = EXIT_FAILURE;
   int32_t terminal_active = 0;
@@ -36,8 +26,7 @@ int main() {
   size_t encoded_output_size = 0;
 
   // init PDFium
-  FPDF_LIBRARY_CONFIG config = fpdfConfigure();
-  FPDF_InitLibraryWithConfig(&config);
+  pdf_init();
 
   // open the pdf
   FPDF_STRING doc_path =
@@ -102,8 +91,7 @@ cleanup:
   render_destroy(render);
   page_destroy(pdf_page);
   pdf_destroy(pdf);
-
-  FPDF_DestroyLibrary();
+  pdf_shutdown();
 
   return status;
 }

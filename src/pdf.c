@@ -4,6 +4,23 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+static FPDF_LIBRARY_CONFIG fpdf_configure(void) {
+  FPDF_LIBRARY_CONFIG config = {0};
+  config.version = 2;
+  config.m_pUserFontPaths = NULL;
+  config.m_pIsolate = NULL;
+  config.m_v8EmbedderSlot = 0;
+
+  return config;
+}
+
+void pdf_init(void) {
+  FPDF_LIBRARY_CONFIG config = fpdf_configure();
+  FPDF_InitLibraryWithConfig(&config);
+}
+
+void pdf_shutdown(void) { FPDF_DestroyLibrary(); }
+
 struct PDFDocument {
   FPDF_DOCUMENT document;
   int32_t page_count;

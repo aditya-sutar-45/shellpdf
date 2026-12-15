@@ -4,6 +4,9 @@
 #include "fpdfview.h"
 #include <stdint.h>
 
+void pdf_init(void);
+void pdf_shutdown(void);
+
 typedef struct PDFDocument PDFDocument;
 
 FPDF_DOCUMENT load_document(FPDF_STRING file_path);
