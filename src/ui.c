@@ -51,6 +51,53 @@ static void zoom_out(float* zoom) {
   }
 }
 
+static void clamp_pan_values(float* pan_x, float* pan_y) {
+  if (pan_x == NULL || pan_y == NULL) {
+    return;
+  }
+
+  if (*pan_y < -1.0f) {
+    *pan_y = -1.0f;
+  }
+  if (*pan_y > 1.0f) {
+    *pan_y = 1.0f;
+  }
+  if (*pan_x < -1.0f) {
+    *pan_x = -1.0f;
+  }
+  if (*pan_x > 1.0f) {
+    *pan_x = 1.0f;
+  }
+}
+
+static void pan_left(float* pan_x) {
+  *pan_x -= 0.1;
+  if (*pan_x < -1.0f) {
+    *pan_x = -1.0f;
+  }
+}
+
+static void pan_right(float* pan_x) {
+  *pan_x += 0.1;
+  if (*pan_x > 1.0f) {
+    *pan_x = 1.0f;
+  }
+}
+
+static void pan_up(float* pan_y) {
+  *pan_y -= 0.4f;
+  if (*pan_y < -1.0f) {
+    *pan_y = -1.0f;
+  }
+}
+
+static void pan_down(float* pan_y) {
+  *pan_y += 0.4f;
+  if (*pan_y > 1.0f) {
+    *pan_y = 1.0f;
+  }
+}
+
 static int32_t ui_calculate_pdf_layout(const UIState* state,
                                        const EncodedImage* image,
                                        PDFLayout* layout) {
@@ -101,9 +148,22 @@ static int32_t ui_calculate_pdf_layout(const UIState* state,
       layout->src_width = 1;
     }
 
+    /*
     layout->src_x = (image->width - layout->src_width) / 2;
-
     layout->src_y = (image->height - layout->src_height) / 2;
+    */
+
+    float pan_x = state->pan_x;
+    float pan_y = state->pan_y;
+
+    clamp_pan_values(&pan_x, &pan_y);
+
+    int32_t max_x = image->width - layout->src_width;
+    int32_t max_y = image->height - layout->src_height;
+
+    // Calculate crop position.
+    layout->src_x = (int32_t)(max_x * (pan_x + 1.0f) / 2.0f);
+    layout->src_y = (int32_t)(max_y * (pan_y + 1.0f) / 2.0f);
 
   } else if (state->zoom < 1.0f) {
     layout->dest_rows = (int32_t)(available_rows * state->zoom);
@@ -273,6 +333,36 @@ int32_t ui_run(const EncodedImage* image, int32_t current_page,
       break;
     case '0':
       state.zoom = 1.0f;
+      state.pan_x = 0.0f;
+      state.pan_y = 0.0f;
+      if (ui_draw(&state, image) != 0) {
+        fprintf(stderr, "failed to draw\n");
+        return 1;
+      }
+      break;
+    case 'H':
+      pan_left(&state.pan_x);
+      if (ui_draw(&state, image) != 0) {
+        fprintf(stderr, "failed to draw\n");
+        return 1;
+      }
+      break;
+    case 'L':
+      pan_right(&state.pan_x);
+      if (ui_draw(&state, image) != 0) {
+        fprintf(stderr, "failed to draw\n");
+        return 1;
+      }
+      break;
+    case 'K':
+      pan_up(&state.pan_y);
+      if (ui_draw(&state, image) != 0) {
+        fprintf(stderr, "failed to draw\n");
+        return 1;
+      }
+      break;
+    case 'J':
+      pan_down(&state.pan_y);
       if (ui_draw(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
         return 1;
