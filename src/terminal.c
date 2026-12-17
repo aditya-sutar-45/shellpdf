@@ -1,37 +1,31 @@
+#include "image.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <sys/ioctl.h>
 #include <terminal.h>
+#include <unistd.h>
 
-int32_t terminal_init(void) {
-  if (printf("\x1b[?1049h") < 0) {
+int32_t terminal_display_render(const EncodedImage* image, int32_t src_x,
+                                int32_t src_y, int32_t src_width,
+                                int32_t src_height, int32_t dest_rows) {
+  if (image == NULL) {
     return 1;
   }
 
-  if (printf("\033[2J\033[H\033[?25l") < 0 || fflush(stdout) == EOF) {
-    // terminal restoration.
-    printf("\033[?25h\x1b[?1049l");
-    fflush(stdout);
-    return 1;
-  }
-
-  return 0;
-}
-
-int32_t terminal_display_render(const char* bytes, size_t bytes_size,
-                                int32_t width, int32_t height) {
-  if (bytes == NULL || bytes_size == 0 || width <= 0 || height <= 0) {
+  if (image->data == NULL || image->size == 0 || image->width <= 0 ||
+      image->height <= 0) {
     fprintf(stderr, "invalid image arguments\n");
     return 1;
   }
 
-  if (bytes_size % 4 != 0) {
+  if (image->size % 4 != 0) {
     fprintf(stderr, "invalid Base64 encoding size\n");
     return 1;
   }
 
-  for (size_t offset = 0; offset < bytes_size;) {
-    size_t remaining = bytes_size - offset;
+  for (size_t offset = 0; offset < image->size;) {
+    size_t remaining = image->size - offset;
 
     size_t chunk_size =
         remaining < KITTY_CHUNK_SIZE ? remaining : KITTY_CHUNK_SIZE;
@@ -42,8 +36,10 @@ int32_t terminal_display_render(const char* bytes, size_t bytes_size,
     int32_t more = final_chunk ? 0 : 1;
 
     if (first_chunk) {
-      if (fprintf(stdout, "\033_Ga=T,f=24,s=%d,v=%d,m=%d;", (int)width,
-                  (int)height, more) < 0) {
+      if (fprintf(stdout,
+                  "\033_Ga=T,f=24,s=%d,v=%d,x=%d,y=%d,w=%d,h=%d,r=%d,m=%d;",
+                  (int)image->width, (int)image->height, src_x, src_y,
+                  src_width, src_height, dest_rows, more) < 0) {
         fprintf(stderr, "failed to write Kitty control data\n");
         return 1;
       }
@@ -54,7 +50,7 @@ int32_t terminal_display_render(const char* bytes, size_t bytes_size,
       }
     }
 
-    if (fwrite(bytes + offset, 1, chunk_size, stdout) != chunk_size) {
+    if (fwrite(image->data + offset, 1, chunk_size, stdout) != chunk_size) {
       fprintf(stderr, "failed to write Kitty payload\n");
       return 1;
     }
@@ -75,14 +71,38 @@ int32_t terminal_display_render(const char* bytes, size_t bytes_size,
   return 0;
 }
 
-int32_t terminal_cleanup(void) {
-  if (printf("\033[?25h") < 0) {
+int32_t terminal_pixels_to_cells(int32_t pixel_width, int32_t pixel_height,
+                                 int32_t* cols, int32_t* rows) {
+  if (pixel_width <= 0 || pixel_height <= 0 || cols == NULL || rows == NULL) {
     return 1;
   }
 
-  if (printf("\x1b[?1049l") < 0 || fflush(stdout) == EOF) {
+  struct winsize ws = {0};
+
+  if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == -1) {
     return 1;
   }
+
+  if (ws.ws_col == 0 || ws.ws_row == 0 || ws.ws_xpixel == 0 ||
+      ws.ws_ypixel == 0) {
+    return 1;
+  }
+
+  int32_t cell_width = ws.ws_xpixel / ws.ws_col;
+  int32_t cell_height = ws.ws_ypixel / ws.ws_row;
+
+  if (cell_width == 0 || cell_height == 0) {
+    return 1;
+  }
+
+  // Ceiling division
+  *cols = pixel_width / cell_width + (pixel_width % cell_width != 0);
+  *rows = pixel_height / cell_height + (pixel_height % cell_height != 0);
 
   return 0;
+}
+
+void terminal_clear_images(void) {
+  fputs("\033_Ga=d\033\\", stdout);
+  fflush(stdout);
 }

@@ -1,14 +1,21 @@
 #ifndef TERMINAL_H
 #define TERMINAL_H
 
+#include "image.h"
 #include <stddef.h>
 #include <stdint.h>
 
 #define KITTY_CHUNK_SIZE 4096
 
-int32_t terminal_init(void);
-int32_t terminal_display_render(const char* bytes, size_t bytes_size,
-                                int32_t width, int32_t height);
-int32_t terminal_cleanup(void);
+// src = pixel region of the original PDF image
+// dest = terminal cell dimensions
+int32_t terminal_display_render(const EncodedImage* image, int32_t src_x,
+                                int32_t src_y, int32_t src_width,
+                                int32_t src_height, int32_t dest_rows);
+
+int32_t terminal_pixels_to_cells(int32_t pixel_width, int32_t pixel_height,
+                                 int32_t* cols, int32_t* rows);
+
+void terminal_clear_images(void);
 
 #endif

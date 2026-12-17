@@ -1,5 +1,6 @@
 #include <base64.h>
 #include <fpdfview.h>
+#include <image.h>
 #include <pdf.h>
 #include <renderer.h>
 #include <stddef.h>
@@ -7,13 +8,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <terminal.h>
-#include <unistd.h>
+#include <ui.h>
 
-#define TARGET_DPI 96
+#define TARGET_DPI 144
 
 int main() {
   int32_t status = EXIT_FAILURE;
-  int32_t terminal_active = 0;
+  int32_t ui_active = 0;
 
   PDFDocument* pdf = NULL;
   PDFPage* pdf_page = NULL;
@@ -30,7 +31,7 @@ int main() {
 
   // open the pdf
   FPDF_STRING doc_path =
-      "/home/thebottomfragger/projects/personal/shellpdf/pdf/resume.pdf";
+      "/home/thebottomfragger/projects/personal/shellpdf/pdf/panel_uds.pdf";
 
   pdf = create(doc_path);
   if (pdf == NULL) {
@@ -38,7 +39,8 @@ int main() {
     goto cleanup;
   }
 
-  pdf_page = load_pdf_page(pdf, 0);
+  int32_t current_page = 39;
+  pdf_page = load_pdf_page(pdf, current_page);
   if (pdf_page == NULL) {
     fprintf(stderr, "could not load page\n");
     goto cleanup;
@@ -61,28 +63,26 @@ int main() {
     goto cleanup;
   }
 
-  if (terminal_init() != 0) {
+  EncodedImage image = {.data = encoded,
+                        .size = encoded_output_size,
+                        .width = get_render_width(render),
+                        .height = get_render_height(render)};
+
+  if (ui_init() != 0) {
     fprintf(stderr, "failed to initialize terminal\n");
     goto cleanup;
   }
-  terminal_active = 1;
-  if (terminal_display_render(encoded, encoded_output_size,
-                              get_render_width(render),
-                              get_render_height(render)) != 0) {
-    fprintf(stderr, "failed to display image\n");
+  ui_active = 1;
+  if (ui_run(&image, current_page, get_page_count(pdf)) != 0) {
+    fprintf(stderr, "failed to run the tui\n");
     goto cleanup;
   }
-
-  sleep(3);
 
   status = EXIT_SUCCESS;
 
 cleanup:
-  if (terminal_active) {
-    if (terminal_cleanup() != 0) {
-      fprintf(stderr, "failed to restore terminal\n");
-      status = EXIT_FAILURE;
-    }
+  if (ui_active) {
+    ui_cleanup();
   }
 
   free(encoded);
