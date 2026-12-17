@@ -71,14 +71,14 @@ static void clamp_pan_values(float* pan_x, float* pan_y) {
 }
 
 static void pan_left(float* pan_x) {
-  *pan_x -= 0.1;
+  *pan_x -= 0.4f;
   if (*pan_x < -1.0f) {
     *pan_x = -1.0f;
   }
 }
 
 static void pan_right(float* pan_x) {
-  *pan_x += 0.1;
+  *pan_x += 0.4f;
   if (*pan_x > 1.0f) {
     *pan_x = 1.0f;
   }
