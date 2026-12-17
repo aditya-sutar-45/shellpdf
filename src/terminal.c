@@ -102,6 +102,32 @@ int32_t terminal_pixels_to_cells(int32_t pixel_width, int32_t pixel_height,
   return 0;
 }
 
+int32_t terminal_get_cell_pixel_size(int32_t* width, int32_t* height) {
+  if (width == NULL || height == NULL) {
+    return 1;
+  }
+
+  struct winsize ws = {0};
+
+  if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == -1) {
+    return 1;
+  }
+
+  if (ws.ws_col == 0 || ws.ws_row == 0 || ws.ws_xpixel == 0 ||
+      ws.ws_ypixel == 0) {
+    return 1;
+  }
+
+  *width = ws.ws_xpixel / ws.ws_col;
+  *height = ws.ws_ypixel / ws.ws_row;
+
+  if (*width == 0 || *height == 0) {
+    return 1;
+  }
+
+  return 0;
+}
+
 void terminal_clear_images(void) {
   fputs("\033_Ga=d\033\\", stdout);
   fflush(stdout);

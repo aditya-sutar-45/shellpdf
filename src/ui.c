@@ -75,6 +75,15 @@ static int32_t ui_draw(const UIState* state, const EncodedImage* image) {
 
   int32_t available_cols = state->pdf_viewport_cols - 2;
   int32_t available_rows = state->pdf_viewport_rows - 2;
+  int32_t cell_width;
+  int32_t cell_height;
+
+  if (terminal_get_cell_pixel_size(&cell_width, &cell_height) != 0) {
+    return 1;
+  }
+
+  double viewport_aspect = ((double)available_cols * cell_width) /
+                           ((double)available_rows * cell_height);
 
   int32_t src_x = 0;
   int32_t src_y = 0;
@@ -85,11 +94,22 @@ static int32_t ui_draw(const UIState* state, const EncodedImage* image) {
   int32_t dest_rows = available_rows;
 
   if (state->zoom > 1.0f) {
-    src_width = (int32_t)(image->width / state->zoom);
     src_height = (int32_t)(image->height / state->zoom);
+    if (src_height < 1) {
+      src_height = 1;
+    }
+    src_width = (int32_t)(src_height * viewport_aspect);
+    if (src_width > image->width) {
+      src_width = image->width;
+    }
+    if (src_width < 1) {
+      src_width = 1;
+    }
 
     src_x = (image->width - src_width) / 2;
     src_y = (image->height - src_height) / 2;
+
+    dest_rows = available_rows;
   } else if (state->zoom < 1.0f) {
     dest_rows = (int32_t)(available_rows * state->zoom);
 

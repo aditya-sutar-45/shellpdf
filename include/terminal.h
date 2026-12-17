@@ -16,6 +16,8 @@ int32_t terminal_display_render(const EncodedImage* image, int32_t src_x,
 int32_t terminal_pixels_to_cells(int32_t pixel_width, int32_t pixel_height,
                                  int32_t* cols, int32_t* rows);
 
+int32_t terminal_get_cell_pixel_size(int32_t* width, int32_t* height);
+
 void terminal_clear_images(void);
 
 #endif
