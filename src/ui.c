@@ -26,6 +26,17 @@ struct UIState {
   float pan_y;
 };
 
+struct PDFLayout {
+  int32_t src_x;
+  int32_t src_y;
+  int32_t src_width;
+  int32_t src_height;
+
+  int32_t dest_x;
+  int32_t dest_y;
+  int32_t dest_rows;
+};
+
 static void zoom_in(float* zoom) {
   *zoom *= 1.2f;
   if (*zoom > 4.0f) {
@@ -38,6 +49,105 @@ static void zoom_out(float* zoom) {
   if (*zoom < 0.25f) {
     *zoom = 0.25f;
   }
+}
+
+static int32_t ui_calculate_pdf_layout(const UIState* state,
+                                       const EncodedImage* image,
+                                       PDFLayout* layout) {
+  if (state == NULL || image == NULL || layout == NULL || image->width <= 0 ||
+      image->height <= 0 || state->zoom <= 0.0f) {
+    return 1;
+  }
+
+  int32_t available_cols = state->pdf_viewport_cols - 2;
+  int32_t available_rows = state->pdf_viewport_rows - 2;
+
+  if (available_cols <= 0 || available_rows <= 0) {
+    return 1;
+  }
+
+  int32_t cell_width;
+  int32_t cell_height;
+
+  if (terminal_get_cell_pixel_size(&cell_width, &cell_height) != 0) {
+    return 1;
+  }
+
+  double viewport_aspect = ((double)available_cols * cell_width) /
+                           ((double)available_rows * cell_height);
+
+  layout->src_x = 0;
+  layout->src_y = 0;
+  layout->src_width = image->width;
+  layout->src_height = image->height;
+
+  layout->dest_rows = available_rows;
+
+  // Calculate zoom.
+  if (state->zoom > 1.0f) {
+    layout->src_height = (int32_t)(image->height / state->zoom);
+
+    if (layout->src_height < 1) {
+      layout->src_height = 1;
+    }
+
+    layout->src_width = (int32_t)(layout->src_height * viewport_aspect);
+
+    if (layout->src_width > image->width) {
+      layout->src_width = image->width;
+    }
+
+    if (layout->src_width < 1) {
+      layout->src_width = 1;
+    }
+
+    layout->src_x = (image->width - layout->src_width) / 2;
+
+    layout->src_y = (image->height - layout->src_height) / 2;
+
+  } else if (state->zoom < 1.0f) {
+    layout->dest_rows = (int32_t)(available_rows * state->zoom);
+
+    if (layout->dest_rows < 1) {
+      layout->dest_rows = 1;
+    }
+  }
+
+  // Calculate the source dimensions in terminal cells.
+  int32_t source_cols;
+  int32_t source_rows;
+
+  if (terminal_pixels_to_cells(layout->src_width, layout->src_height,
+                               &source_cols, &source_rows) != 0) {
+    return 1;
+  }
+
+  // Calculate destination width while preserving aspect ratio.
+  int32_t dest_cols =
+      (int32_t)(((int64_t)source_cols * layout->dest_rows + source_rows - 1) /
+                source_rows);
+
+  // Keep the image within the viewport horizontally.
+  if (dest_cols > available_cols) {
+    layout->dest_rows =
+        (int32_t)(((int64_t)available_cols * source_rows) / source_cols);
+
+    if (layout->dest_rows < 1) {
+      return 1;
+    }
+
+    dest_cols =
+        (int32_t)(((int64_t)source_cols * layout->dest_rows + source_rows - 1) /
+                  source_rows);
+  }
+
+  // Center the image inside the viewport.
+  layout->dest_x = state->pdf_viewport_x + 1 + (available_cols - dest_cols) / 2;
+
+  layout->dest_y =
+      state->pdf_viewport_y + 1 + (available_rows - layout->dest_rows) / 2;
+
+  return 0;
 }
 
 static int32_t ui_draw_viewport(const UIState* state) {
@@ -57,6 +167,21 @@ static int32_t ui_draw_viewport(const UIState* state) {
   return 0;
 }
 
+static int32_t ui_update_layout(UIState* state) {
+  getmaxyx(stdscr, state->terminal_rows, state->terminal_cols);
+
+  if (state->terminal_cols < 5 || state->terminal_rows < 6) {
+    return 1;
+  }
+
+  state->pdf_viewport_x = 1;
+  state->pdf_viewport_y = 2;
+  state->pdf_viewport_cols = state->terminal_cols - 2;
+  state->pdf_viewport_rows = state->terminal_rows - 3;
+
+  return 0;
+}
+
 static int32_t ui_draw(const UIState* state, const EncodedImage* image) {
   terminal_clear_images();
   erase();
@@ -71,72 +196,17 @@ static int32_t ui_draw(const UIState* state, const EncodedImage* image) {
     return 1;
   }
 
-  refresh();
+  PDFLayout layout;
 
-  int32_t available_cols = state->pdf_viewport_cols - 2;
-  int32_t available_rows = state->pdf_viewport_rows - 2;
-  int32_t cell_width;
-  int32_t cell_height;
-
-  if (terminal_get_cell_pixel_size(&cell_width, &cell_height) != 0) {
+  if (ui_calculate_pdf_layout(state, image, &layout) != 0) {
     return 1;
   }
-
-  double viewport_aspect = ((double)available_cols * cell_width) /
-                           ((double)available_rows * cell_height);
-
-  int32_t src_x = 0;
-  int32_t src_y = 0;
-  int32_t src_width = image->width;
-  int32_t src_height = image->height;
-
-  int32_t dest_cols = available_cols;
-  int32_t dest_rows = available_rows;
-
-  if (state->zoom > 1.0f) {
-    src_height = (int32_t)(image->height / state->zoom);
-    if (src_height < 1) {
-      src_height = 1;
-    }
-    src_width = (int32_t)(src_height * viewport_aspect);
-    if (src_width > image->width) {
-      src_width = image->width;
-    }
-    if (src_width < 1) {
-      src_width = 1;
-    }
-
-    src_x = (image->width - src_width) / 2;
-    src_y = (image->height - src_height) / 2;
-
-    dest_rows = available_rows;
-  } else if (state->zoom < 1.0f) {
-    dest_rows = (int32_t)(available_rows * state->zoom);
-
-    if (dest_rows < 1)
-      dest_rows = 1;
-  }
-
-  int32_t source_cols;
-  int32_t source_rows;
-
-  if (terminal_pixels_to_cells(src_width, src_height, &source_cols,
-                               &source_rows) != 0) {
-    return 1;
-  }
-
-  dest_cols = (int32_t)(((int64_t)source_cols * dest_rows + source_rows - 1) /
-                        source_rows);
-
-  int32_t x = state->pdf_viewport_x + 1 + (available_cols - dest_cols) / 2;
-
-  int32_t y = state->pdf_viewport_y + 1 + (available_rows - dest_rows) / 2;
-
-  move(y, x);
+  move(layout.dest_y, layout.dest_x);
   refresh();
 
-  if (terminal_display_render(image, src_x, src_y, src_width, src_height,
-                              dest_rows) != 0) {
+  if (terminal_display_render(image, layout.src_x, layout.src_y,
+                              layout.src_width, layout.src_height,
+                              layout.dest_rows) != 0) {
     return 1;
   }
 
@@ -175,16 +245,7 @@ int32_t ui_run(const EncodedImage* image, int32_t current_page,
       .zoom = 1.0f,
   };
 
-  getmaxyx(stdscr, state.terminal_rows, state.terminal_cols);
-
-  if (state.terminal_cols < 5 || state.terminal_rows < 6) {
-    return 1;
-  }
-
-  state.pdf_viewport_x = 1;
-  state.pdf_viewport_y = 2;
-  state.pdf_viewport_cols = state.terminal_cols - 2;
-  state.pdf_viewport_rows = state.terminal_rows - 3;
+  ui_update_layout(&state);
 
   if (ui_draw(&state, image) != 0) {
     fprintf(stderr, "failed to draw\n");
@@ -218,16 +279,7 @@ int32_t ui_run(const EncodedImage* image, int32_t current_page,
       }
       break;
     case KEY_RESIZE:
-      getmaxyx(stdscr, state.terminal_rows, state.terminal_cols);
-
-      if (state.terminal_cols < 5 || state.terminal_rows < 6) {
-        return 1;
-      }
-
-      state.pdf_viewport_x = 1;
-      state.pdf_viewport_y = 2;
-      state.pdf_viewport_cols = state.terminal_cols - 2;
-      state.pdf_viewport_rows = state.terminal_rows - 3;
+      ui_update_layout(&state);
       if (ui_draw(&state, image) != 0) {
         return 1;
       }
