@@ -1,8 +1,10 @@
 #include <image.h>
 #include <ncurses.h>
+#include <pdf.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <terminal.h>
 #include <ui.h>
 #include <unistd.h>
@@ -286,10 +288,13 @@ int32_t ui_init(void) {
   return 0;
 }
 
-int32_t ui_run(const EncodedImage* image, int32_t current_page,
-               int32_t total_pages) {
-  if (image == NULL || total_pages <= 0 || current_page < 0 ||
-      current_page >= total_pages) {
+int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
+  if (pdf == NULL) {
+    return 1;
+  }
+
+  int32_t total_pages = get_page_count(pdf);
+  if (initial_page < 0 || initial_page >= total_pages) {
     return 1;
   }
 
@@ -297,19 +302,30 @@ int32_t ui_run(const EncodedImage* image, int32_t current_page,
   move(0, 0);
   refresh();
 
+  int32_t status = EXIT_FAILURE;
+  EncodedImage* image = NULL;
+
   UIState state = {
       .running = true,
-      .current_page = current_page,
+      .current_page = initial_page,
       .total_pages = total_pages,
-
       .zoom = 1.0f,
+      .pan_x = 0.0f,
+      .pan_y = 0.0f,
   };
 
-  ui_update_layout(&state);
+  if (ui_update_layout(&state) != 0) {
+    goto cleanup;
+  }
+
+  image = get_image_from_pdf(pdf, initial_page, 144);
+  if (image == NULL) {
+    goto cleanup;
+  }
 
   if (ui_draw(&state, image) != 0) {
     fprintf(stderr, "failed to draw\n");
-    return 1;
+    goto cleanup;
   }
 
   while (state.running) {
@@ -321,14 +337,14 @@ int32_t ui_run(const EncodedImage* image, int32_t current_page,
       zoom_in(&state.zoom);
       if (ui_draw(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
-        return 1;
+        goto cleanup;
       }
       break;
     case '-':
       zoom_out(&state.zoom);
       if (ui_draw(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
-        return 1;
+        goto cleanup;
       }
       break;
     case '0':
@@ -337,41 +353,43 @@ int32_t ui_run(const EncodedImage* image, int32_t current_page,
       state.pan_y = 0.0f;
       if (ui_draw(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
-        return 1;
+        goto cleanup;
       }
       break;
     case 'H':
       pan_left(&state.pan_x);
       if (ui_draw(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
-        return 1;
+        goto cleanup;
       }
       break;
     case 'L':
       pan_right(&state.pan_x);
       if (ui_draw(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
-        return 1;
+        goto cleanup;
       }
       break;
     case 'K':
       pan_up(&state.pan_y);
       if (ui_draw(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
-        return 1;
+        goto cleanup;
       }
       break;
     case 'J':
       pan_down(&state.pan_y);
       if (ui_draw(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
-        return 1;
+        goto cleanup;
       }
       break;
     case KEY_RESIZE:
-      ui_update_layout(&state);
+      if (ui_update_layout(&state) != 0) {
+        goto cleanup;
+      }
       if (ui_draw(&state, image) != 0) {
-        return 1;
+        goto cleanup;
       }
       break;
     case 'q':
@@ -381,7 +399,13 @@ int32_t ui_run(const EncodedImage* image, int32_t current_page,
     }
   }
 
-  return 0;
+  status = EXIT_SUCCESS;
+
+cleanup:
+  terminal_clear_images();
+  destroy_encoded_image(image);
+
+  return status;
 }
 
 void ui_cleanup(void) { endwin(); }
