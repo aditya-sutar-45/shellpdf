@@ -39,6 +39,56 @@ struct PDFLayout {
   int32_t dest_rows;
 };
 
+static int32_t next_page(EncodedImage** image, PDFDocument* pdf,
+                         int32_t* current_page, int32_t total_pages) {
+  if (image == NULL || *image == NULL || pdf == NULL || current_page == NULL) {
+    return 1;
+  }
+
+  if (*current_page >= total_pages - 1) {
+    return 0;
+  }
+
+  int32_t next = *current_page + 1;
+
+  EncodedImage* next_image = get_image_from_pdf(pdf, next, 144);
+  if (next_image == NULL) {
+    return 1;
+  }
+
+  destroy_encoded_image(*image);
+
+  *image = next_image;
+  *current_page = next;
+
+  return 0;
+}
+
+static int32_t previous_page(EncodedImage** image, PDFDocument* pdf,
+                             int32_t* current_page) {
+  if (image == NULL || *image == NULL || pdf == NULL || current_page == NULL) {
+    return 1;
+  }
+
+  if (*current_page <= 0) {
+    return 0;
+  }
+
+  int32_t prev_page = *current_page - 1;
+
+  EncodedImage* prev_image = get_image_from_pdf(pdf, prev_page, 144);
+  if (prev_image == NULL) {
+    return 1;
+  }
+
+  destroy_encoded_image(*image);
+
+  *image = prev_image;
+  *current_page = prev_page;
+
+  return 0;
+}
+
 static void zoom_in(float* zoom) {
   *zoom *= 1.2f;
   if (*zoom > 4.0f) {
@@ -318,7 +368,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
     goto cleanup;
   }
 
-  image = get_image_from_pdf(pdf, initial_page, 144);
+  image = get_image_from_pdf(pdf, initial_page, 96);
   if (image == NULL) {
     goto cleanup;
   }
@@ -339,6 +389,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
+      flushinp();
       break;
     case '-':
       zoom_out(&state.zoom);
@@ -346,6 +397,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
+      flushinp();
       break;
     case '0':
       state.zoom = 1.0f;
@@ -355,13 +407,56 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
+      flushinp();
       break;
+    case 'l':
+    case KEY_RIGHT:
+      if (state.current_page >= total_pages - 1) {
+        break;
+      }
+
+      if (next_page(&image, pdf, &state.current_page, total_pages) != 0) {
+        goto cleanup;
+      }
+
+      state.zoom = 1.0f;
+      state.pan_x = 0.0f;
+      state.pan_y = 0.0f;
+
+      if (ui_draw(&state, image) != 0) {
+        fprintf(stderr, "failed to draw\n");
+        goto cleanup;
+      }
+      flushinp();
+      break;
+    case 'h':
+    case KEY_LEFT:
+      if (state.current_page == 0) {
+        break;
+      }
+
+      if (previous_page(&image, pdf, &state.current_page) != 0) {
+        goto cleanup;
+      }
+
+      state.zoom = 1.0f;
+      state.pan_x = 0.0f;
+      state.pan_y = 0.0f;
+
+      if (ui_draw(&state, image) != 0) {
+        goto cleanup;
+      }
+
+      flushinp();
+      break;
+
     case 'H':
       pan_left(&state.pan_x);
       if (ui_draw(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
+      flushinp();
       break;
     case 'L':
       pan_right(&state.pan_x);
@@ -369,6 +464,8 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
+      flushinp();
+
       break;
     case 'K':
       pan_up(&state.pan_y);
@@ -376,6 +473,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
+      flushinp();
       break;
     case 'J':
       pan_down(&state.pan_y);
@@ -383,6 +481,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
+      flushinp();
       break;
     case KEY_RESIZE:
       if (ui_update_layout(&state) != 0) {
