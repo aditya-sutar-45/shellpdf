@@ -9,19 +9,27 @@
 #include <stdlib.h>
 #include <terminal.h>
 #include <ui.h>
+#include <unistd.h>
 
-int main() {
+int main(int argc, char** argv) {
   int32_t status = EXIT_FAILURE;
+
+  if (argc != 2) {
+    fprintf(stderr, "Invalid arguments; usage: %s <file_path>\n", argv[0]);
+    return status;
+  }
+  const char* file_path = argv[1];
+  if (access(file_path, F_OK) != 0) {
+    fprintf(stderr, "file path: '%s' does not exits\n", file_path);
+    return status;
+  }
+
   int32_t ui_active = 0;
 
   PDFDocument* pdf = NULL;
-
   pdf_init();
 
-  FPDF_STRING doc_path =
-      "/home/thebottomfragger/projects/personal/shellpdf/pdf/panel_uds.pdf";
-
-  pdf = create(doc_path);
+  pdf = create(file_path);
   if (pdf == NULL) {
     fprintf(stderr, "failed to create document\n");
     goto cleanup;

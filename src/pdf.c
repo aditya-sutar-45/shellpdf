@@ -33,7 +33,11 @@ struct PDFPage {
   float height;
 };
 
-PDFDocument* create(FPDF_STRING file_path) {
+PDFDocument* create(const char* file_path) {
+  if (file_path == NULL) {
+    return NULL;
+  }
+
   FPDF_DOCUMENT doc = load_document(file_path);
   if (doc == NULL) {
     return NULL;
