@@ -1,7 +1,9 @@
+#include <errno.h>
 #include <image.h>
 #include <ncurses.h>
 #include <pdf.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +41,59 @@ struct PDFLayout {
   int32_t dest_rows;
 };
 
+static int32_t ui_read_page_input(const UIState* state,
+                                  int32_t* input_page_index) {
+  char input[12] = {0};
+  size_t len = 0;
+
+  int32_t prompt_row = state->terminal_rows - 1;
+
+  mvprintw(prompt_row, 2, "Go to page: ");
+  refresh();
+
+  while (true) {
+    int32_t ch = getch();
+
+    // Cancel with Escape
+    if (ch == 27) {
+      return 1;
+    }
+
+    // Submit with Enter
+    if (ch == '\n' || ch == '\r' || ch == KEY_ENTER) {
+      if (len == 0) {
+        return 1;
+      }
+
+      errno = 0;
+      char* end;
+      long page = strtol(input, &end, 10);
+
+      if (errno != 0 || *end != '\0' || page < 1 || page > state->total_pages) {
+        return 1;
+      }
+
+      *input_page_index = (int32_t)(page - 1);
+      return 0;
+    }
+
+    // Handle backspace
+    if (ch == KEY_BACKSPACE || ch == 127 || ch == '\b') {
+      if (len > 0) {
+        input[--len] = '\0';
+      }
+    }
+    // Accept digits
+    else if (ch >= '0' && ch <= '9' && len < sizeof(input) - 1) {
+      input[len++] = (char)ch;
+      input[len] = '\0';
+    }
+
+    mvprintw(prompt_row, 2, "Go to page: %s", input);
+    clrtoeol();
+    refresh();
+  }
+}
 static int32_t next_page(EncodedImage** image, PDFDocument* pdf,
                          int32_t* current_page, int32_t total_pages) {
   if (image == NULL || *image == NULL || pdf == NULL || current_page == NULL) {
@@ -298,7 +353,7 @@ static int32_t ui_draw(const UIState* state, const EncodedImage* image) {
   terminal_clear_images();
   erase();
 
-  mvprintw(0, 0, "shellpdf");
+  mvprintw(0, 2, "shellpdf");
   mvprintw(0, state->terminal_cols - 15, "Page %d of %d",
            state->current_page + 1, state->total_pages);
 
@@ -382,6 +437,37 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
     int32_t ch = getch();
 
     switch (ch) {
+    case 'p': {
+      int32_t target_page;
+      if (ui_read_page_input(&state, &target_page) != 0) {
+        ui_draw(&state, image);
+        break;
+      }
+
+      if (target_page == state.current_page) {
+        ui_draw(&state, image);
+        break;
+      }
+
+      EncodedImage* next_image = get_image_from_pdf(pdf, target_page, 96);
+      if (next_image == NULL) {
+        goto cleanup;
+      }
+
+      destroy_encoded_image(image);
+      image = next_image;
+
+      state.current_page = target_page;
+      state.zoom = 1.0f;
+      state.pan_x = 0.0f;
+      state.pan_y = 0.0f;
+
+      if (ui_draw(&state, image) != 0) {
+        goto cleanup;
+      }
+
+      break;
+    }
     case '+':
     case '=':
       zoom_in(&state.zoom);
