@@ -2,6 +2,10 @@
 
 A small PDF viewer for the terminal. `shellpdf` renders PDF pages with PDFium and displays them in a ncurses interface using the Kitty graphics protocol.
 
+## Demo
+
+![Animated demo of shellpdf in a terminal](assets/shellpdf-demo.gif)
+
 ## Terminal requirements
 
 `shellpdf` draws PDF pages using the Kitty graphics protocol. Known compatible
