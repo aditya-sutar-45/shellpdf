@@ -4,13 +4,23 @@ A small PDF viewer for the terminal. `shellpdf` renders PDF pages with PDFium an
 
 ## Demo
 
-![Animated demo of shellpdf in a terminal (plays once)](assets/shellpdf-demo.gif)
-
 ### Screenshots
 
-| Cover page | Page navigation | Zoomed page |
-| --- | --- | --- |
-| ![Cover page displayed in shellpdf](assets/shellpdf-cover.png) | ![Page 30 displayed in shellpdf](assets/shellpdf-page-30.png) | ![A PDF page zoomed in with shellpdf](assets/shellpdf-zoom.png) |
+**Cover page**
+
+![Cover page displayed in shellpdf](assets/shellpdf-cover.png)
+
+**Page navigation**
+
+![Page 30 displayed in shellpdf](assets/shellpdf-page-30.png)
+
+**Zoomed page**
+
+![A PDF page zoomed in with shellpdf](assets/shellpdf-zoom.png)
+
+### Demo GIF
+
+![Animated demo of shellpdf in a terminal (plays once)](assets/shellpdf-demo.gif)
 
 ## Terminal requirements
 
@@ -108,19 +118,19 @@ The program opens the document at page 1. It reports an error if the argument is
 
 ## Keyboard controls
 
-| Key | Action |
-| --- | --- |
-| `h` or `←` | Previous page |
-| `l` or `→` | Next page |
-| `p` | Enter a page number, then press Enter; Escape cancels |
-| `+` or `=` | Zoom in |
-| `-` | Zoom out |
-| `0` | Reset zoom and pan |
-| `H` | Pan left |
-| `J` | Pan down |
-| `K` | Pan up |
-| `L` | Pan right |
-| `q` or `Q` | Quit |
+| Key        | Action                                                |
+| ---------- | ----------------------------------------------------- |
+| `h` or `←` | Previous page                                         |
+| `l` or `→` | Next page                                             |
+| `p`        | Enter a page number, then press Enter; Escape cancels |
+| `+` or `=` | Zoom in                                               |
+| `-`        | Zoom out                                              |
+| `0`        | Reset zoom and pan                                    |
+| `H`        | Pan left                                              |
+| `J`        | Pan down                                              |
+| `K`        | Pan up                                                |
+| `L`        | Pan right                                             |
+| `q` or `Q` | Quit                                                  |
 
 Pan controls take effect when zoom is greater than 100%. Page changes reset zoom and pan. Navigation at the first or last page stays on that page.
 
