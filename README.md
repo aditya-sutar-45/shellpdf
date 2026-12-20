@@ -2,7 +2,21 @@
 
 A small PDF viewer for the terminal. `shellpdf` renders PDF pages with PDFium and displays them in a ncurses interface using the Kitty graphics protocol.
 
-> **Terminal requirement:** the terminal emulator must support Kitty graphics (for example, Kitty or another compatible terminal). This viewer does not provide a text/ASCII rendering fallback.
+## Terminal requirements
+
+`shellpdf` draws PDF pages using the Kitty graphics protocol. Known compatible
+terminals include:
+
+- [Kitty](https://sw.kovidgoyal.net/kitty/)
+- [Ghostty](https://ghostty.org/)
+- [WezTerm](https://wezterm.org/)
+- [Konsole](https://konsole.kde.org/)
+- [Warp](https://www.warp.dev/)
+
+Compatibility can vary by terminal version, and some implementations support
+only part of the protocol. For details, see the [Kitty graphics protocol's
+terminal list](https://sw.kovidgoyal.net/kitty/graphics-protocol/). `shellpdf`
+does not provide a text or ASCII rendering fallback.
 
 ## Features
 
