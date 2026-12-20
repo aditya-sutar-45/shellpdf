@@ -3,6 +3,8 @@
 
 #include "fpdfview.h"
 #include <stdint.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 
 void pdf_init(void);
 void pdf_shutdown(void);
@@ -11,8 +13,9 @@ typedef struct PDFDocument PDFDocument;
 
 FPDF_DOCUMENT load_document(FPDF_STRING file_path);
 
-PDFDocument* create(FPDF_STRING file_path);
+PDFDocument* create(const char* file_path);
 int32_t get_page_count(PDFDocument* pdf);
+const char* get_pdf_filepath(PDFDocument* pdf);
 void pdf_destroy(PDFDocument* pdf);
 
 typedef struct PDFPage PDFPage;

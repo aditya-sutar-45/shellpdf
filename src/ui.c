@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/types.h>
 #include <terminal.h>
 #include <ui.h>
 #include <unistd.h>
@@ -16,6 +17,7 @@ struct UIState {
 
   int32_t current_page;
   int32_t total_pages;
+  const char* file_path;
 
   int32_t terminal_rows;
   int32_t terminal_cols;
@@ -354,6 +356,7 @@ static int32_t ui_draw(const UIState* state, const EncodedImage* image) {
   erase();
 
   mvprintw(0, 2, "shellpdf");
+  mvprintw(1, 2, "%s", state->file_path);
   mvprintw(0, state->terminal_cols - 15, "Page %d of %d",
            state->current_page + 1, state->total_pages);
 
@@ -409,6 +412,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
 
   int32_t status = EXIT_FAILURE;
   EncodedImage* image = NULL;
+  const char* file_path = get_pdf_filepath(pdf);
 
   UIState state = {
       .running = true,
@@ -417,6 +421,8 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       .zoom = 1.0f,
       .pan_x = 0.0f,
       .pan_y = 0.0f,
+
+      .file_path = file_path,
   };
 
   if (ui_update_layout(&state) != 0) {

@@ -3,6 +3,9 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 
 static FPDF_LIBRARY_CONFIG fpdf_configure(void) {
   FPDF_LIBRARY_CONFIG config = {0};
@@ -24,6 +27,7 @@ void pdf_shutdown(void) { FPDF_DestroyLibrary(); }
 struct PDFDocument {
   FPDF_DOCUMENT document;
   int32_t page_count;
+  char* file_path;
 };
 
 struct PDFPage {
@@ -54,6 +58,12 @@ PDFDocument* create(const char* file_path) {
   pdf->document = doc;
   pdf->page_count = page_count;
 
+  pdf->file_path = malloc(strlen(file_path) + 1);
+  if (pdf->file_path == NULL) {
+    FPDF_CloseDocument(doc);
+    return NULL;
+  }
+  strcpy(pdf->file_path, file_path);
   return pdf;
 }
 
@@ -65,11 +75,20 @@ int32_t get_page_count(PDFDocument* pdf) {
   return pdf->page_count;
 }
 
+const char* get_pdf_filepath(PDFDocument* pdf) {
+  if (pdf == NULL) {
+    return NULL;
+  }
+
+  return pdf->file_path;
+}
+
 void pdf_destroy(PDFDocument* pdf) {
   if (pdf == NULL) {
     return;
   }
 
+  free(pdf->file_path);
   FPDF_CloseDocument(pdf->document);
   free(pdf);
 }
