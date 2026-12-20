@@ -182,32 +182,51 @@ static void clamp_pan_values(float* pan_x, float* pan_y) {
   }
 }
 
-static void pan_left(float* pan_x) {
+static bool pan_left(float* pan_x) {
+  if (pan_x == NULL || *pan_x <= -1.0f) {
+    return false;
+  }
   *pan_x -= 0.4f;
   if (*pan_x < -1.0f) {
     *pan_x = -1.0f;
   }
+
+  return true;
 }
 
-static void pan_right(float* pan_x) {
+static bool pan_right(float* pan_x) {
+  if (pan_x == NULL || *pan_x >= 1.0f) {
+    return false;
+  }
   *pan_x += 0.4f;
   if (*pan_x > 1.0f) {
     *pan_x = 1.0f;
   }
+
+  return true;
 }
 
-static void pan_up(float* pan_y) {
+static bool pan_up(float* pan_y) {
+  if (pan_y == NULL || *pan_y <= -1.0f) {
+    return false;
+  }
   *pan_y -= 0.4f;
   if (*pan_y < -1.0f) {
     *pan_y = -1.0f;
   }
+
+  return true;
 }
 
-static void pan_down(float* pan_y) {
+static bool pan_down(float* pan_y) {
+  if (pan_y == NULL || *pan_y >= 1.0f) {
+    return false;
+  }
   *pan_y += 0.4f;
   if (*pan_y > 1.0f) {
     *pan_y = 1.0f;
   }
+  return true;
 }
 
 static int32_t ui_calculate_pdf_layout(const UIState* state,
@@ -567,7 +586,9 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       break;
 
     case 'H':
-      pan_left(&state.pan_x);
+      if (state.zoom <= 1.0f || !pan_left(&state.pan_x)) {
+        break;
+      }
       if (ui_draw(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
@@ -575,7 +596,9 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       flushinp();
       break;
     case 'L':
-      pan_right(&state.pan_x);
+      if (state.zoom <= 1.0f || !pan_right(&state.pan_x)) {
+        break;
+      }
       if (ui_draw(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
@@ -584,7 +607,9 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
 
       break;
     case 'K':
-      pan_up(&state.pan_y);
+      if (state.zoom <= 1.0f || !pan_up(&state.pan_y)) {
+        break;
+      }
       if (ui_draw(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
@@ -592,7 +617,9 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       flushinp();
       break;
     case 'J':
-      pan_down(&state.pan_y);
+      if (state.zoom <= 1.0f || !pan_down(&state.pan_y)) {
+        break;
+      }
       if (ui_draw(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
