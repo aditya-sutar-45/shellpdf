@@ -149,18 +149,28 @@ static int32_t previous_page(EncodedImage** image, PDFDocument* pdf,
   return 0;
 }
 
-static void zoom_in(float* zoom) {
-  *zoom *= 1.2f;
+static bool zoom_in(float* zoom) {
+  if (*zoom >= 4.0f) {
+    return false;
+  }
+  *zoom *= 1.25f;
   if (*zoom > 4.0f) {
     *zoom = 4.0f;
   }
+
+  return true;
 }
 
-static void zoom_out(float* zoom) {
-  *zoom /= 1.2f;
+static bool zoom_out(float* zoom) {
+  if (*zoom <= 0.25f) {
+    return false;
+  }
+  *zoom /= 1.25f;
   if (*zoom < 0.25f) {
     *zoom = 0.25f;
   }
+
+  return true;
 }
 
 static void clamp_pan_values(float* pan_x, float* pan_y) {
@@ -365,6 +375,26 @@ static void ui_draw_header(const UIState* state) {
   mvaddnstr(0, right_x, right, state->terminal_cols - right_x);
 }
 
+static void ui_draw_status_bar(const UIState* state) {
+  const char* shortcuts = " h/<- Previous  l/-> Next  H/J/K/L Pan  "
+                          "+/- Zoom  0 Reset  p Jump  q Quit ";
+
+  int32_t status_bar_row = state->terminal_rows - 1;
+  int32_t shortcuts_len = (int32_t)strlen(shortcuts);
+
+  int32_t x = state->terminal_cols - shortcuts_len;
+  if (x < 0) {
+    x = 0;
+  }
+
+  move(status_bar_row, 0);
+  clrtoeol();
+
+  attron(A_DIM);
+  mvaddnstr(status_bar_row, x, shortcuts, state->terminal_cols - x);
+  attroff(A_DIM);
+}
+
 static int32_t ui_draw_viewport(const UIState* state) {
   WINDOW* viewport = newwin(state->pdf_viewport_rows, state->pdf_viewport_cols,
                             state->pdf_viewport_y, state->pdf_viewport_x);
@@ -403,11 +433,13 @@ static int32_t ui_draw(const UIState* state, const EncodedImage* image) {
 
   ui_draw_header(state);
 
+  ui_draw_status_bar(state);
   refresh();
 
   if (ui_draw_viewport(state) != 0) {
     return 1;
   }
+  refresh();
 
   PDFLayout layout;
 
@@ -472,7 +504,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
     goto cleanup;
   }
 
-  image = get_image_from_pdf(pdf, initial_page, 96);
+  image = get_image_from_pdf(pdf, initial_page, 144);
   if (image == NULL) {
     goto cleanup;
   }
@@ -498,7 +530,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
         break;
       }
 
-      EncodedImage* next_image = get_image_from_pdf(pdf, target_page, 96);
+      EncodedImage* next_image = get_image_from_pdf(pdf, target_page, 144);
       if (next_image == NULL) {
         goto cleanup;
       }
@@ -519,7 +551,9 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
     }
     case '+':
     case '=':
-      zoom_in(&state.zoom);
+      if (!zoom_in(&state.zoom)) {
+        break;
+      }
       if (ui_draw(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
@@ -527,7 +561,9 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       flushinp();
       break;
     case '-':
-      zoom_out(&state.zoom);
+      if (!zoom_out(&state.zoom)) {
+        break;
+      }
       if (ui_draw(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
