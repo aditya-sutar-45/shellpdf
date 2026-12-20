@@ -29,30 +29,52 @@ make
 
 The executable is created at `bin/shellpdf`.
 
-## Install
+## Install (Linux x86-64)
 
-On Linux x86-64, run the installer from a checkout of this repository:
+The installer builds the program on your computer. It needs a C compiler,
+`make`, `pkg-config`, Git, and ncurses development files. For the download
+command below, install `curl` too. For example, install these tools with:
+
+```sh
+# Fedora
+sudo dnf install gcc make git pkgconf-pkg-config ncurses-devel curl
+
+# Debian or Ubuntu
+sudo apt install build-essential git pkg-config libncurses-dev curl
+```
+
+If you already have a checkout of this repository, run:
 
 ```sh
 ./install.sh
 ```
 
-It builds the program and installs it under `~/.local` (no administrator
-permissions required). To choose another install directory, use:
+To install without manually cloning the repository, download just the
+installer and run it:
 
 ```sh
-./install.sh --prefix /path/to/install
+curl -fL https://raw.githubusercontent.com/aditya-sutar-45/shellpdf/main/install.sh -o install.sh
+sh install.sh
 ```
 
-The installer needs a C compiler, `make`, `pkg-config`, and the ncurses
-development files. The bundled PDFium library is Linux x86-64 only, so macOS
-and other CPU architectures are not supported by this installer yet. If
-`~/.local/bin` is not already in your `PATH`, the installer prints the command
-to add it.
+The installer clones the project into a temporary folder, builds it, installs
+the program and its PDFium library under `~/.local`, then removes the temporary
+folder. No administrator permissions are required. To choose another install
+directory, use `sh install.sh --prefix /path/to/install`.
 
-## Run
+The bundled PDFium library is Linux x86-64 only, so macOS and other CPU
+architectures are not supported by this installer yet. If `~/.local/bin` is
+not already in your `PATH` (the folders your terminal searches for commands),
+the installer prints a command you can paste into your terminal to add it.
 
-Pass the path to a PDF as the only argument:
+After installation, run:
+
+```sh
+shellpdf pdf/resume.pdf
+```
+
+If you have only built the project but have not installed it, run the local
+executable instead:
 
 ```sh
 ./bin/shellpdf pdf/resume.pdf

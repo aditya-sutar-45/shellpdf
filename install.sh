@@ -5,13 +5,24 @@ usage() {
   cat <<'EOF'
 Usage: ./install.sh [--prefix DIRECTORY]
 
-Build and install shellpdf for Linux x86-64. By default it installs under
-~/.local, so administrator/root permissions are not required.
+Build and install shellpdf for Linux x86-64. Run this from a project checkout,
+or download this script by itself; in that case it clones the source to a
+temporary folder automatically. By default it installs under ~/.local, so
+administrator/root permissions are not required.
 
 You can also set the install location with PREFIX:
   PREFIX="$HOME/.local" ./install.sh
 EOF
 }
+
+temp_dir=
+cleanup() {
+  if [ -n "$temp_dir" ]; then
+    rm -rf "$temp_dir"
+  fi
+}
+trap cleanup 0
+trap 'exit 1' HUP INT TERM
 
 prefix=${PREFIX:-}
 if [ -z "$prefix" ]; then
@@ -73,15 +84,34 @@ if ! pkg-config --exists ncurses; then
   exit 1
 fi
 
-script_dir=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
-pdfium_library=$script_dir/third_party/pdfium/lib/libpdfium.so
+source_dir=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
+if [ ! -f "$source_dir/Makefile" ] ||
+   [ ! -f "$source_dir/third_party/pdfium/lib/libpdfium.so" ]; then
+  for command_name in git mktemp; do
+    if ! command -v "$command_name" >/dev/null 2>&1; then
+      printf 'install.sh: required command not found: %s\n' "$command_name" >&2
+      exit 1
+    fi
+  done
+
+  repo_url=https://github.com/aditya-sutar-45/shellpdf.git
+  temp_dir=$(mktemp -d "${TMPDIR:-/tmp}/shellpdf-install.XXXXXX")
+  source_dir=$temp_dir/source
+  printf '%s\n' 'Downloading shellpdf source...'
+  if ! GIT_TERMINAL_PROMPT=0 git clone --depth 1 "$repo_url" "$source_dir"; then
+    printf 'install.sh: could not clone %s\n' "$repo_url" >&2
+    exit 1
+  fi
+fi
+
+pdfium_library=$source_dir/third_party/pdfium/lib/libpdfium.so
 if [ ! -f "$pdfium_library" ]; then
   printf 'install.sh: bundled PDFium library not found: %s\n' "$pdfium_library" >&2
   exit 1
 fi
 
 printf '%s\n' 'Building shellpdf...'
-make -C "$script_dir" build
+make -C "$source_dir" build
 
 if ! mkdir -p "$prefix"; then
   printf 'install.sh: cannot create install directory: %s\n' "$prefix" >&2
@@ -93,10 +123,10 @@ lib_dir=$prefix/lib/shellpdf
 license_dir=$prefix/share/licenses/shellpdf
 
 mkdir -p "$bin_dir" "$lib_dir" "$license_dir"
-install -m 755 "$script_dir/bin/shellpdf" "$bin_dir/shellpdf"
+install -m 755 "$source_dir/bin/shellpdf" "$bin_dir/shellpdf"
 install -m 755 "$pdfium_library" "$lib_dir/libpdfium.so"
-install -m 644 "$script_dir/third_party/pdfium/LICENSE" "$license_dir/PDFium-LICENSE"
-for license_file in "$script_dir"/third_party/pdfium/licenses/*; do
+install -m 644 "$source_dir/third_party/pdfium/LICENSE" "$license_dir/PDFium-LICENSE"
+for license_file in "$source_dir"/third_party/pdfium/licenses/*; do
   if [ -f "$license_file" ]; then
     install -m 644 "$license_file" "$license_dir/$(basename "$license_file")"
   fi
