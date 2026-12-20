@@ -29,6 +29,27 @@ make
 
 The executable is created at `bin/shellpdf`.
 
+## Install
+
+On Linux x86-64, run the installer from a checkout of this repository:
+
+```sh
+./install.sh
+```
+
+It builds the program and installs it under `~/.local` (no administrator
+permissions required). To choose another install directory, use:
+
+```sh
+./install.sh --prefix /path/to/install
+```
+
+The installer needs a C compiler, `make`, `pkg-config`, and the ncurses
+development files. The bundled PDFium library is Linux x86-64 only, so macOS
+and other CPU architectures are not supported by this installer yet. If
+`~/.local/bin` is not already in your `PATH`, the installer prints the command
+to add it.
+
 ## Run
 
 Pass the path to a PDF as the only argument:

@@ -15,11 +15,11 @@ all: build
 
 build: $(TARGET)
 
-$(TARGET): $(SOURCES) $(wildcard include/*.h) $(wildcard $(PDFIUM_DIR)/include/*.h) $(PDFIUM_DIR)/lib/libpdfium.so
+$(TARGET): Makefile $(SOURCES) $(wildcard include/*.h) $(wildcard $(PDFIUM_DIR)/include/*.h) $(PDFIUM_DIR)/lib/libpdfium.so
 	mkdir -p bin
 	$(CC) $(CFLAGS) $(NCURSES_CFLAGS) -Iinclude -I$(PDFIUM_DIR)/include $(SOURCES) \
 		-L$(PDFIUM_DIR)/lib -lpdfium $(NCURSES_LIBS) \
-		-Wl,-rpath,'$$ORIGIN/../$(PDFIUM_DIR)/lib' \
+		-Wl,-rpath,'$$ORIGIN/../lib/shellpdf:$$ORIGIN/../$(PDFIUM_DIR)/lib' \
 		-o $@
 
 run:
