@@ -100,6 +100,30 @@ The program opens the document at page 1. It reports an error if the argument is
 
 Pan controls take effect when zoom is greater than 100%. Page changes reset zoom and pan. Navigation at the first or last page stays on that page.
 
+## Contributing
+
+Contributions are welcome, including bug reports, feature ideas, documentation,
+and code changes. You do not need permission to start working on a change.
+
+For code or documentation changes:
+
+1. Fork this repository on GitHub, then clone your fork.
+2. Create a branch for your change.
+3. Make the change and run the checks below:
+
+   ```sh
+   make
+   make test
+   ```
+
+4. Push your branch to your fork and open a pull request describing what you
+   changed and how you tested it.
+
+Please keep pull requests focused. Add or update tests when practical and update
+the README if user-facing behavior changes. For bug reports, include your OS,
+terminal emulator, steps to reproduce the problem, and any relevant error
+output. Do not attach private or sensitive PDFs.
+
 ## Tests
 
 Run the project's test targets with:
