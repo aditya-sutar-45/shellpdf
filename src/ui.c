@@ -7,6 +7,8 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <terminal.h>
 #include <ui.h>
@@ -319,6 +321,28 @@ static int32_t ui_calculate_pdf_layout(const UIState* state,
   return 0;
 }
 
+static void ui_draw_header(const UIState* state) {
+
+  char left[256];
+  char right[64];
+
+  snprintf(left, sizeof(left), "shellpdf > %s", state->file_path);
+  snprintf(right, sizeof(right), "%.0f%% > Page %d / %d", state->zoom * 100.0f,
+           state->current_page + 1, state->total_pages);
+
+  int32_t right_len = (int32_t)strlen(right);
+  int32_t right_x = state->terminal_cols - right_len;
+
+  if (right_x < 0) {
+    right_x = 0;
+  }
+
+  int32_t left_width = right_x > 1 ? right_x - 1 : 0;
+
+  mvaddnstr(0, 0, left, left_width);
+  mvaddnstr(0, right_x, right, state->terminal_cols - right_x);
+}
+
 static int32_t ui_draw_viewport(const UIState* state) {
   WINDOW* viewport = newwin(state->pdf_viewport_rows, state->pdf_viewport_cols,
                             state->pdf_viewport_y, state->pdf_viewport_x);
@@ -355,10 +379,7 @@ static int32_t ui_draw(const UIState* state, const EncodedImage* image) {
   terminal_clear_images();
   erase();
 
-  mvprintw(0, 2, "shellpdf");
-  mvprintw(1, 2, "%s", state->file_path);
-  mvprintw(0, state->terminal_cols - 15, "Page %d of %d",
-           state->current_page + 1, state->total_pages);
+  ui_draw_header(state);
 
   refresh();
 
