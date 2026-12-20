@@ -53,7 +53,7 @@ static int32_t ui_read_page_input(const UIState* state,
 
   int32_t prompt_row = state->terminal_rows - 1;
 
-  mvprintw(prompt_row, 2, "Go to page: ");
+  mvprintw(prompt_row, 0, "Go to page: ");
   refresh();
 
   while (true) {
@@ -94,7 +94,7 @@ static int32_t ui_read_page_input(const UIState* state,
       input[len] = '\0';
     }
 
-    mvprintw(prompt_row, 2, "Go to page: %s", input);
+    mvprintw(prompt_row, 0, "Go to page: %s", input);
     clrtoeol();
     refresh();
   }
@@ -390,9 +390,9 @@ static int32_t ui_update_layout(UIState* state) {
   }
 
   state->pdf_viewport_x = 1;
-  state->pdf_viewport_y = 2;
-  state->pdf_viewport_cols = state->terminal_cols - 2;
-  state->pdf_viewport_rows = state->terminal_rows - 3;
+  state->pdf_viewport_y = 1;
+  state->pdf_viewport_cols = state->terminal_cols - 1;
+  state->pdf_viewport_rows = state->terminal_rows - 2;
 
   return 0;
 }
