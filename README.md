@@ -4,7 +4,13 @@ A small PDF viewer for the terminal. `shellpdf` renders PDF pages with PDFium an
 
 ## Demo
 
-![Animated demo of shellpdf in a terminal](assets/shellpdf-demo.gif)
+![Animated demo of shellpdf in a terminal (plays once)](assets/shellpdf-demo.gif)
+
+### Screenshots
+
+| Cover page | Page navigation | Zoomed page |
+| --- | --- | --- |
+| ![Cover page displayed in shellpdf](assets/shellpdf-cover.png) | ![Page 30 displayed in shellpdf](assets/shellpdf-page-30.png) | ![A PDF page zoomed in with shellpdf](assets/shellpdf-zoom.png) |
 
 ## Terminal requirements
 
