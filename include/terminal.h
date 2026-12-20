@@ -11,7 +11,8 @@
 // dest = terminal cell dimensions
 int32_t terminal_display_render(const EncodedImage* image, int32_t src_x,
                                 int32_t src_y, int32_t src_width,
-                                int32_t src_height, int32_t dest_rows);
+                                int32_t src_height, int32_t dest_cols,
+                                int32_t dest_rows);
 
 int32_t terminal_pixels_to_cells(int32_t pixel_width, int32_t pixel_height,
                                  int32_t* cols, int32_t* rows);

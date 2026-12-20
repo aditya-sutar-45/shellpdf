@@ -43,6 +43,7 @@ struct PDFLayout {
   int32_t dest_x;
   int32_t dest_y;
   int32_t dest_rows;
+  int32_t dest_cols;
 };
 
 static int32_t ui_read_page_input(const UIState* state,
@@ -312,8 +313,10 @@ static int32_t ui_calculate_pdf_layout(const UIState* state,
                   source_rows);
   }
 
+  layout->dest_cols = dest_cols;
   // Center the image inside the viewport.
-  layout->dest_x = state->pdf_viewport_x + 1 + (available_cols - dest_cols) / 2;
+  layout->dest_x =
+      state->pdf_viewport_x + 1 + (available_cols - layout->dest_cols) / 2;
 
   layout->dest_y =
       state->pdf_viewport_y + 1 + (available_rows - layout->dest_rows) / 2;
@@ -397,7 +400,7 @@ static int32_t ui_draw(const UIState* state, const EncodedImage* image) {
 
   if (terminal_display_render(image, layout.src_x, layout.src_y,
                               layout.src_width, layout.src_height,
-                              layout.dest_rows) != 0) {
+                              layout.dest_cols, layout.dest_rows) != 0) {
     return 1;
   }
 

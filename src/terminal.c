@@ -8,7 +8,8 @@
 
 int32_t terminal_display_render(const EncodedImage* image, int32_t src_x,
                                 int32_t src_y, int32_t src_width,
-                                int32_t src_height, int32_t dest_rows) {
+                                int32_t src_height, int32_t dest_cols,
+                                int32_t dest_rows) {
   if (image == NULL) {
     return 1;
   }
@@ -36,10 +37,11 @@ int32_t terminal_display_render(const EncodedImage* image, int32_t src_x,
     int32_t more = final_chunk ? 0 : 1;
 
     if (first_chunk) {
-      if (fprintf(stdout,
-                  "\033_Ga=T,f=24,s=%d,v=%d,x=%d,y=%d,w=%d,h=%d,r=%d,m=%d;",
-                  (int)image->width, (int)image->height, src_x, src_y,
-                  src_width, src_height, dest_rows, more) < 0) {
+      if (fprintf(
+              stdout,
+              "\033_Ga=T,f=24,s=%d,v=%d,x=%d,y=%d,w=%d,h=%d,c=%d,r=%d,m=%d;",
+              (int)image->width, (int)image->height, src_x, src_y, src_width,
+              src_height, dest_cols, dest_rows, more) < 0) {
         fprintf(stderr, "failed to write Kitty control data\n");
         return 1;
       }
