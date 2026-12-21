@@ -139,27 +139,8 @@ Pan controls take effect when zoom is greater than 100%. Page changes reset zoom
 
 ## Contributing
 
-Contributions are welcome, including bug reports, feature ideas, documentation,
-and code changes. You do not need permission to start working on a change.
-
-For code or documentation changes:
-
-1. Fork this repository on GitHub, then clone your fork.
-2. Create a branch for your change.
-3. Make the change and run the checks below:
-
-   ```sh
-   make
-   make test
-   ```
-
-4. Push your branch to your fork and open a pull request describing what you
-   changed and how you tested it.
-
-Please keep pull requests focused. Add or update tests when practical and update
-the README if user-facing behavior changes. For bug reports, include your OS,
-terminal emulator, steps to reproduce the problem, and any relevant error
-output. Do not attach private or sensitive PDFs.
+Contributions are welcome. See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for
+setup, project structure, testing, and pull request guidance.
 
 ## Tests
 
@@ -186,6 +167,7 @@ include/            Public headers for the application modules
 src/                PDF loading, rendering, image encoding, terminal output, and UI
 third_party/pdfium/ Bundled PDFium library, headers, and licenses
 test/               C tests
+docs/               Contributor documentation
 pdf/                Sample PDF documents
 Makefile            Build, test, run, and clean targets
 ```
@@ -196,4 +178,6 @@ PDFium rasterizes each page to an RGB image. The application Base64-encodes that
 
 ## License
 
-PDFium and its bundled dependencies have their own licenses in `third_party/pdfium/`. See `third_party/pdfium/LICENSE` and the files in `third_party/pdfium/licenses/`. No separate project license is specified in this repository.
+`shellpdf` is licensed under the MIT License; see [LICENSE](LICENSE). PDFium
+and its bundled dependencies are covered by their own licenses. See
+`third_party/pdfium/LICENSE` and the files in `third_party/pdfium/licenses/`.
