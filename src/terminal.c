@@ -1,4 +1,5 @@
 #include "image.h"
+#include <inttypes.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -6,11 +7,8 @@
 #include <terminal.h>
 #include <unistd.h>
 
-int32_t terminal_display_render(const EncodedImage* image, int32_t src_x,
-                                int32_t src_y, int32_t src_width,
-                                int32_t src_height, int32_t dest_cols,
-                                int32_t dest_rows) {
-  if (image == NULL) {
+int32_t terminal_transmit_image(const EncodedImage* image, uint32_t image_id) {
+  if (image == NULL || image_id == 0) {
     return 1;
   }
 
@@ -37,11 +35,8 @@ int32_t terminal_display_render(const EncodedImage* image, int32_t src_x,
     int32_t more = final_chunk ? 0 : 1;
 
     if (first_chunk) {
-      if (fprintf(
-              stdout,
-              "\033_Ga=T,f=24,s=%d,v=%d,x=%d,y=%d,w=%d,h=%d,c=%d,r=%d,m=%d;",
-              (int)image->width, (int)image->height, src_x, src_y, src_width,
-              src_height, dest_cols, dest_rows, more) < 0) {
+      if (fprintf(stdout, "\033_Ga=t,f=24,s=%d,v=%d,i=%" PRIu32 ",m=%d,q=1;",
+                  (int)image->width, (int)image->height, image_id, more) < 0) {
         fprintf(stderr, "failed to write Kitty control data\n");
         return 1;
       }
@@ -63,6 +58,54 @@ int32_t terminal_display_render(const EncodedImage* image, int32_t src_x,
     }
 
     offset += chunk_size;
+  }
+
+  if (fflush(stdout) == EOF) {
+    perror("failed to flush stdout");
+    return 1;
+  }
+
+  return 0;
+}
+
+int32_t terminal_place_image(uint32_t image_id, uint32_t placement_id,
+                             int32_t src_x, int32_t src_y, int32_t src_width,
+                             int32_t src_height, int32_t dest_cols,
+                             int32_t dest_rows) {
+  if (image_id == 0 || placement_id == 0) {
+    return 1;
+  }
+
+  if (src_x < 0 || src_y < 0 || src_width <= 0 || src_height <= 0 ||
+      dest_cols <= 0 || dest_rows <= 0) {
+    return 1;
+  }
+
+  if (fprintf(stdout,
+              "\033_Ga=p,i=%" PRIu32 ",p=%" PRIu32
+              ",x=%d,y=%d,w=%d,h=%d,c=%d,r=%d,C=1,q=1;\033\\",
+              image_id, placement_id, src_x, src_y, src_width, src_height,
+              dest_cols, dest_rows) < 0) {
+    fprintf(stderr, "failed to write Kitty placement data\n");
+    return 1;
+  }
+
+  if (fflush(stdout) == EOF) {
+    perror("failed to flush stdout");
+    return 1;
+  }
+
+  return 0;
+}
+
+int32_t terminal_delete_image(uint32_t image_id) {
+  if (image_id == 0) {
+    return 1;
+  }
+
+  if (fprintf(stdout, "\033_Ga=d,d=I,i=%" PRIu32 ",q=1;\033\\", image_id) < 0) {
+    fprintf(stderr, "failed to write Kitty deletion command\n");
+    return 1;
   }
 
   if (fflush(stdout) == EOF) {
@@ -128,9 +171,4 @@ int32_t terminal_get_cell_pixel_size(int32_t* width, int32_t* height) {
   }
 
   return 0;
-}
-
-void terminal_clear_images(void) {
-  fputs("\033_Ga=d\033\\", stdout);
-  fflush(stdout);
 }

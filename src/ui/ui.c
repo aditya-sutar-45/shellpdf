@@ -185,6 +185,9 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
   if (image == NULL) {
     goto cleanup;
   }
+  if (terminal_transmit_image(image, UI_IMAGE_ID) != 0) {
+    goto cleanup;
+  }
 
   if (ui_draw(&state, image) != 0) {
     fprintf(stderr, "failed to draw\n");
@@ -198,12 +201,12 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
     case 'p': {
       int32_t target_page;
       if (ui_read_page_input(&state, &target_page) != 0) {
-        ui_draw(&state, image);
+        ui_update_view(&state, image);
         break;
       }
 
       if (target_page == state.current_page) {
-        ui_draw(&state, image);
+        ui_update_view(&state, image);
         break;
       }
 
@@ -212,8 +215,17 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
         goto cleanup;
       }
 
+      if (terminal_delete_image(UI_IMAGE_ID) != 0) {
+        destroy_encoded_image(next_image);
+        goto cleanup;
+      }
+
       destroy_encoded_image(image);
       image = next_image;
+
+      if (terminal_transmit_image(image, UI_IMAGE_ID) != 0) {
+        goto cleanup;
+      }
 
       state.current_page = target_page;
       state.zoom = 1.0f;
@@ -231,7 +243,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       if (!zoom_in(&state.zoom)) {
         break;
       }
-      if (ui_draw(&state, image) != 0) {
+      if (ui_update_view(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
@@ -241,7 +253,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       if (!zoom_out(&state.zoom)) {
         break;
       }
-      if (ui_draw(&state, image) != 0) {
+      if (ui_update_view(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
@@ -251,7 +263,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       state.zoom = 1.0f;
       state.pan_x = 0.0f;
       state.pan_y = 0.0f;
-      if (ui_draw(&state, image) != 0) {
+      if (ui_update_view(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
@@ -263,7 +275,13 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
         break;
       }
 
+      if (terminal_delete_image(UI_IMAGE_ID) != 0) {
+        goto cleanup;
+      }
       if (next_page(&image, pdf, &state.current_page, total_pages) != 0) {
+        goto cleanup;
+      }
+      if (terminal_transmit_image(image, UI_IMAGE_ID) != 0) {
         goto cleanup;
       }
 
@@ -283,7 +301,13 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
         break;
       }
 
+      if (terminal_delete_image(UI_IMAGE_ID) != 0) {
+        goto cleanup;
+      }
       if (previous_page(&image, pdf, &state.current_page) != 0) {
+        goto cleanup;
+      }
+      if (terminal_transmit_image(image, UI_IMAGE_ID) != 0) {
         goto cleanup;
       }
 
@@ -302,7 +326,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       if (state.zoom <= 1.0f || !pan_left(&state.pan_x)) {
         break;
       }
-      if (ui_draw(&state, image) != 0) {
+      if (ui_update_view(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
@@ -312,7 +336,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       if (state.zoom <= 1.0f || !pan_right(&state.pan_x)) {
         break;
       }
-      if (ui_draw(&state, image) != 0) {
+      if (ui_update_view(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
@@ -323,7 +347,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       if (state.zoom <= 1.0f || !pan_up(&state.pan_y)) {
         break;
       }
-      if (ui_draw(&state, image) != 0) {
+      if (ui_update_view(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
@@ -333,7 +357,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       if (state.zoom <= 1.0f || !pan_down(&state.pan_y)) {
         break;
       }
-      if (ui_draw(&state, image) != 0) {
+      if (ui_update_view(&state, image) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
@@ -343,7 +367,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       if (ui_update_layout(&state) != 0) {
         goto cleanup;
       }
-      if (ui_draw(&state, image) != 0) {
+      if (ui_update_view(&state, image) != 0) {
         goto cleanup;
       }
       break;
@@ -357,7 +381,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
   status = EXIT_SUCCESS;
 
 cleanup:
-  terminal_clear_images();
+  terminal_delete_image(UI_IMAGE_ID);
   destroy_encoded_image(image);
 
   return status;

@@ -2,7 +2,11 @@
 #define UI_INTERNAL_H
 
 #include <image.h>
+#include <stdint.h>
 #include <ui.h>
+
+#define UI_IMAGE_ID 13U
+#define UI_PLACEMENT_ID 1U
 
 typedef struct {
   bool running;
@@ -40,6 +44,7 @@ void ui_draw_header(const UIState* state);
 void ui_draw_status_bar(const UIState* state);
 int32_t ui_draw_viewport(const UIState* state);
 int32_t ui_draw(const UIState* state, const EncodedImage* image);
+int32_t ui_update_view(const UIState* state, const EncodedImage* image);
 
 int32_t ui_calculate_pdf_layout(const UIState* state, const EncodedImage* image,
                                 PDFLayout* layout);
