@@ -4,23 +4,7 @@ A small PDF viewer for the terminal. `shellpdf` renders PDF pages with PDFium an
 
 ## Demo
 
-### Screenshots
-
-**Cover page**
-
-![Cover page displayed in shellpdf](assets/shellpdf-cover.png)
-
-**Page navigation**
-
-![Page 30 displayed in shellpdf](assets/shellpdf-page-30.png)
-
-**Zoomed page**
-
-![A PDF page zoomed in with shellpdf](assets/shellpdf-zoom.png)
-
-### Demo GIF
-
-![Animated demo of shellpdf in a terminal (plays once)](assets/shellpdf-demo.gif)
+![demo of shellpdf in a terminal](assets/shellpdf-demo.gif)
 
 The book shown in the demo and screenshots is
 [_Writing an Interpreter in Go_](https://interpreterbook.com/) by Thorsten Ball.
