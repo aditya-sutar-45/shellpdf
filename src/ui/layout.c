@@ -21,10 +21,11 @@ static void clamp_pan_values(float* pan_x, float* pan_y) {
   }
 }
 
-int32_t ui_calculate_pdf_layout(const UIState* state, const EncodedImage* image,
+int32_t ui_calculate_pdf_layout(const UIState* state, const PageSlot* slot,
                                 PDFLayout* layout) {
-  if (state == NULL || image == NULL || layout == NULL || image->width <= 0 ||
-      image->height <= 0 || state->zoom <= 0.0f) {
+  if (state == NULL || slot == NULL || slot->image == NULL || layout == NULL ||
+      slot->image->width <= 0 || slot->image->height <= 0 ||
+      state->zoom <= 0.0f) {
     return 1;
   }
 
@@ -47,14 +48,14 @@ int32_t ui_calculate_pdf_layout(const UIState* state, const EncodedImage* image,
 
   layout->src_x = 0;
   layout->src_y = 0;
-  layout->src_width = image->width;
-  layout->src_height = image->height;
+  layout->src_width = slot->image->width;
+  layout->src_height = slot->image->height;
 
   layout->dest_rows = available_rows;
 
   // Calculate zoom.
   if (state->zoom > 1.0f) {
-    layout->src_height = (int32_t)(image->height / state->zoom);
+    layout->src_height = (int32_t)(slot->image->height / state->zoom);
 
     if (layout->src_height < 1) {
       layout->src_height = 1;
@@ -62,26 +63,21 @@ int32_t ui_calculate_pdf_layout(const UIState* state, const EncodedImage* image,
 
     layout->src_width = (int32_t)(layout->src_height * viewport_aspect);
 
-    if (layout->src_width > image->width) {
-      layout->src_width = image->width;
+    if (layout->src_width > slot->image->width) {
+      layout->src_width = slot->image->width;
     }
 
     if (layout->src_width < 1) {
       layout->src_width = 1;
     }
 
-    /*
-    layout->src_x = (image->width - layout->src_width) / 2;
-    layout->src_y = (image->height - layout->src_height) / 2;
-    */
-
     float pan_x = state->pan_x;
     float pan_y = state->pan_y;
 
     clamp_pan_values(&pan_x, &pan_y);
 
-    int32_t max_x = image->width - layout->src_width;
-    int32_t max_y = image->height - layout->src_height;
+    int32_t max_x = slot->image->width - layout->src_width;
+    int32_t max_y = slot->image->height - layout->src_height;
 
     // Calculate crop position.
     layout->src_x = (int32_t)(max_x * (pan_x + 1.0f) / 2.0f);

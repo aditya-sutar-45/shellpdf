@@ -14,54 +14,75 @@
 
 #include "ui_internal.h"
 
-static int32_t next_page(EncodedImage** image, PDFDocument* pdf,
-                         int32_t* current_page, int32_t total_pages) {
-  if (image == NULL || *image == NULL || pdf == NULL || current_page == NULL) {
+static int32_t switch_to_page(PDFDocument* pdf, UIState* state, PageSlot* slots,
+                              int16_t* front, int16_t* back,
+                              int32_t page_index) {
+  if (pdf == NULL || state == NULL || slots == NULL || front == NULL ||
+      back == NULL) {
     return 1;
   }
 
-  if (*current_page >= total_pages - 1) {
-    return 0;
-  }
-
-  int32_t next = *current_page + 1;
-
-  EncodedImage* next_image = get_image_from_pdf(pdf, next, 144);
-  if (next_image == NULL) {
+  if (*front < 0 || *front > 1 || *back < 0 || *back > 1 || *front == *back) {
     return 1;
   }
 
-  destroy_encoded_image(*image);
+  if (slots[*front].image == NULL || slots[*back].image != NULL ||
+      page_index < 0 || page_index >= state->total_pages) {
+    return 1;
+  }
 
-  *image = next_image;
-  *current_page = next;
+  slots[*back].image = get_image_from_pdf(pdf, page_index, 144);
+  if (slots[*back].image == NULL) {
+    return 1;
+  }
+
+  if (terminal_transmit_image(slots[*back].image, slots[*back].image_id) != 0) {
+    return 1;
+  }
+
+  state->current_page = page_index;
+  state->zoom = 1.0f;
+  state->pan_x = 0.0f;
+  state->pan_y = 0.0f;
+
+  if (ui_update_view(state, &slots[*back]) != 0) {
+    return 1;
+  }
+
+  if (terminal_delete_image(slots[*front].image_id) != 0) {
+    return 1;
+  }
+
+  destroy_encoded_image(slots[*front].image);
+  slots[*front].image = NULL;
+
+  int16_t temp = *front;
+  *front = *back;
+  *back = temp;
 
   return 0;
 }
 
-static int32_t previous_page(EncodedImage** image, PDFDocument* pdf,
-                             int32_t* current_page) {
-  if (image == NULL || *image == NULL || pdf == NULL || current_page == NULL) {
+static int32_t cleanup_page_slots(PageSlot* slots) {
+  if (slots == NULL) {
     return 1;
   }
 
-  if (*current_page <= 0) {
-    return 0;
+  int32_t status = 0;
+  for (size_t i = 0; i < 2; i++) {
+    if (slots[i].image == NULL) {
+      continue;
+    }
+
+    if (terminal_delete_image(slots[i].image_id) != 0) {
+      status = 1;
+    }
+
+    destroy_encoded_image(slots[i].image);
+    slots[i].image = NULL;
   }
 
-  int32_t prev_page = *current_page - 1;
-
-  EncodedImage* prev_image = get_image_from_pdf(pdf, prev_page, 144);
-  if (prev_image == NULL) {
-    return 1;
-  }
-
-  destroy_encoded_image(*image);
-
-  *image = prev_image;
-  *current_page = prev_page;
-
-  return 0;
+  return status;
 }
 
 static bool zoom_in(float* zoom) {
@@ -153,6 +174,12 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
     return 1;
   }
 
+  PageSlot slots[2] = {0};
+
+  init_page_slots(slots);
+  int16_t front = 0;
+  int16_t back = 1;
+
   int32_t total_pages = get_page_count(pdf);
   if (initial_page < 0 || initial_page >= total_pages) {
     return 1;
@@ -163,7 +190,6 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
   refresh();
 
   int32_t status = EXIT_FAILURE;
-  EncodedImage* image = NULL;
   const char* file_path = get_pdf_filepath(pdf);
 
   UIState state = {
@@ -181,15 +207,15 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
     goto cleanup;
   }
 
-  image = get_image_from_pdf(pdf, initial_page, 144);
-  if (image == NULL) {
+  slots[front].image = get_image_from_pdf(pdf, initial_page, 144);
+  if (slots[front].image == NULL) {
     goto cleanup;
   }
-  if (terminal_transmit_image(image, UI_IMAGE_ID) != 0) {
+  if (terminal_transmit_image(slots[front].image, slots[front].image_id) != 0) {
     goto cleanup;
   }
 
-  if (ui_draw(&state, image) != 0) {
+  if (ui_draw(&state, &slots[front]) != 0) {
     fprintf(stderr, "failed to draw\n");
     goto cleanup;
   }
@@ -201,38 +227,16 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
     case 'p': {
       int32_t target_page;
       if (ui_read_page_input(&state, &target_page) != 0) {
-        ui_update_view(&state, image);
+        ui_update_view(&state, &slots[front]);
         break;
       }
 
       if (target_page == state.current_page) {
-        ui_update_view(&state, image);
+        ui_update_view(&state, &slots[front]);
         break;
       }
 
-      EncodedImage* next_image = get_image_from_pdf(pdf, target_page, 144);
-      if (next_image == NULL) {
-        goto cleanup;
-      }
-
-      if (terminal_delete_image(UI_IMAGE_ID) != 0) {
-        destroy_encoded_image(next_image);
-        goto cleanup;
-      }
-
-      destroy_encoded_image(image);
-      image = next_image;
-
-      if (terminal_transmit_image(image, UI_IMAGE_ID) != 0) {
-        goto cleanup;
-      }
-
-      state.current_page = target_page;
-      state.zoom = 1.0f;
-      state.pan_x = 0.0f;
-      state.pan_y = 0.0f;
-
-      if (ui_draw(&state, image) != 0) {
+      if (switch_to_page(pdf, &state, slots, &front, &back, target_page) != 0) {
         goto cleanup;
       }
 
@@ -243,7 +247,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       if (!zoom_in(&state.zoom)) {
         break;
       }
-      if (ui_update_view(&state, image) != 0) {
+      if (ui_update_view(&state, &slots[front]) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
@@ -253,7 +257,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       if (!zoom_out(&state.zoom)) {
         break;
       }
-      if (ui_update_view(&state, image) != 0) {
+      if (ui_update_view(&state, &slots[front]) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
@@ -263,70 +267,45 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       state.zoom = 1.0f;
       state.pan_x = 0.0f;
       state.pan_y = 0.0f;
-      if (ui_update_view(&state, image) != 0) {
+      if (ui_update_view(&state, &slots[front]) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
       flushinp();
       break;
     case 'l':
-    case KEY_RIGHT:
+    case KEY_RIGHT: {
       if (state.current_page >= total_pages - 1) {
         break;
       }
 
-      if (terminal_delete_image(UI_IMAGE_ID) != 0) {
-        goto cleanup;
-      }
-      if (next_page(&image, pdf, &state.current_page, total_pages) != 0) {
-        goto cleanup;
-      }
-      if (terminal_transmit_image(image, UI_IMAGE_ID) != 0) {
+      int32_t target_page = state.current_page + 1;
+      if (switch_to_page(pdf, &state, slots, &front, &back, target_page) != 0) {
         goto cleanup;
       }
 
-      state.zoom = 1.0f;
-      state.pan_x = 0.0f;
-      state.pan_y = 0.0f;
-
-      if (ui_draw(&state, image) != 0) {
-        fprintf(stderr, "failed to draw\n");
-        goto cleanup;
-      }
       flushinp();
       break;
+    }
     case 'h':
-    case KEY_LEFT:
+    case KEY_LEFT: {
       if (state.current_page == 0) {
         break;
       }
 
-      if (terminal_delete_image(UI_IMAGE_ID) != 0) {
-        goto cleanup;
-      }
-      if (previous_page(&image, pdf, &state.current_page) != 0) {
-        goto cleanup;
-      }
-      if (terminal_transmit_image(image, UI_IMAGE_ID) != 0) {
-        goto cleanup;
-      }
-
-      state.zoom = 1.0f;
-      state.pan_x = 0.0f;
-      state.pan_y = 0.0f;
-
-      if (ui_draw(&state, image) != 0) {
+      int32_t target_page = state.current_page - 1;
+      if (switch_to_page(pdf, &state, slots, &front, &back, target_page) != 0) {
         goto cleanup;
       }
 
       flushinp();
       break;
-
+    }
     case 'H':
       if (state.zoom <= 1.0f || !pan_left(&state.pan_x)) {
         break;
       }
-      if (ui_update_view(&state, image) != 0) {
+      if (ui_update_view(&state, &slots[front]) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
@@ -336,7 +315,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       if (state.zoom <= 1.0f || !pan_right(&state.pan_x)) {
         break;
       }
-      if (ui_update_view(&state, image) != 0) {
+      if (ui_update_view(&state, &slots[front]) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
@@ -347,7 +326,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       if (state.zoom <= 1.0f || !pan_up(&state.pan_y)) {
         break;
       }
-      if (ui_update_view(&state, image) != 0) {
+      if (ui_update_view(&state, &slots[front]) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
@@ -357,7 +336,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       if (state.zoom <= 1.0f || !pan_down(&state.pan_y)) {
         break;
       }
-      if (ui_update_view(&state, image) != 0) {
+      if (ui_update_view(&state, &slots[front]) != 0) {
         fprintf(stderr, "failed to draw\n");
         goto cleanup;
       }
@@ -367,7 +346,7 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
       if (ui_update_layout(&state) != 0) {
         goto cleanup;
       }
-      if (ui_update_view(&state, image) != 0) {
+      if (ui_update_view(&state, &slots[front]) != 0) {
         goto cleanup;
       }
       break;
@@ -381,8 +360,9 @@ int32_t ui_run(PDFDocument* pdf, int32_t initial_page) {
   status = EXIT_SUCCESS;
 
 cleanup:
-  terminal_delete_image(UI_IMAGE_ID);
-  destroy_encoded_image(image);
+  if (cleanup_page_slots(slots) != 0) {
+    status = EXIT_FAILURE;
+  }
 
   return status;
 }

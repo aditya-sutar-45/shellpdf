@@ -67,6 +67,15 @@ cleanup:
   return image;
 }
 
+uint32_t generate_image_id() {
+  uint32_t id;
+  do {
+    id = arc4random();
+  } while (id == 0);
+
+  return id;
+}
+
 void destroy_encoded_image(EncodedImage* image) {
   if (image == NULL) {
     return;
@@ -74,4 +83,14 @@ void destroy_encoded_image(EncodedImage* image) {
 
   free(image->data);
   free(image);
+}
+
+void init_page_slots(PageSlot* buffer) {
+  buffer[0].image = NULL;
+  buffer[1].image = NULL;
+
+  buffer[0].image_id = generate_image_id();
+  do {
+    buffer[1].image_id = generate_image_id();
+  } while (buffer[1].image_id == buffer[0].image_id);
 }

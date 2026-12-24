@@ -66,7 +66,7 @@ int32_t ui_draw_viewport(const UIState* state) {
   return 0;
 }
 
-int32_t ui_draw(const UIState* state, const EncodedImage* image) {
+int32_t ui_draw(const UIState* state, const PageSlot* slot) {
   erase();
 
   ui_draw_header(state);
@@ -81,13 +81,13 @@ int32_t ui_draw(const UIState* state, const EncodedImage* image) {
 
   PDFLayout layout;
 
-  if (ui_calculate_pdf_layout(state, image, &layout) != 0) {
+  if (ui_calculate_pdf_layout(state, slot, &layout) != 0) {
     return 1;
   }
   move(layout.dest_y, layout.dest_x);
   refresh();
 
-  if (terminal_place_image(UI_IMAGE_ID, UI_PLACEMENT_ID, layout.src_x,
+  if (terminal_place_image(slot->image_id, UI_PLACEMENT_ID, layout.src_x,
                            layout.src_y, layout.src_width, layout.src_height,
                            layout.dest_cols, layout.dest_rows) != 0) {
     return 1;
@@ -96,8 +96,8 @@ int32_t ui_draw(const UIState* state, const EncodedImage* image) {
   return 0;
 }
 
-int32_t ui_update_view(const UIState* state, const EncodedImage* image) {
-  if (state == NULL || image == NULL) {
+int32_t ui_update_view(const UIState* state, const PageSlot* slot) {
+  if (state == NULL || slot == NULL || slot->image == NULL) {
     return 1;
   }
 
@@ -107,13 +107,13 @@ int32_t ui_update_view(const UIState* state, const EncodedImage* image) {
 
   PDFLayout layout;
 
-  if (ui_calculate_pdf_layout(state, image, &layout) != 0) {
+  if (ui_calculate_pdf_layout(state, slot, &layout) != 0) {
     return 1;
   }
   move(layout.dest_y, layout.dest_x);
   refresh();
 
-  if (terminal_place_image(UI_IMAGE_ID, UI_PLACEMENT_ID, layout.src_x,
+  if (terminal_place_image(slot->image_id, UI_PLACEMENT_ID, layout.src_x,
                            layout.src_y, layout.src_width, layout.src_height,
                            layout.dest_cols, layout.dest_rows) != 0) {
     return 1;
