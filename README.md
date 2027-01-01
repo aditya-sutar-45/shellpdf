@@ -91,14 +91,14 @@ the installer prints a command you can paste into your terminal to add it.
 After installation, run:
 
 ```sh
-shellpdf pdf/resume.pdf
+shellpdf /path/to/your.pdf
 ```
 
 If you have only built the project but have not installed it, run the local
 executable instead:
 
 ```sh
-./bin/shellpdf pdf/resume.pdf
+./bin/shellpdf /path/to/your.pdf
 ```
 
 The program opens the document at page 1. It reports an error if the argument is missing, the path cannot be found, or PDFium cannot load the document (for example, if it is corrupt or password-protected).
